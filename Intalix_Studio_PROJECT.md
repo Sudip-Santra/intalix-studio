@@ -1643,6 +1643,13 @@ this section wins.
     Ctrl + / −, and Ctrl + 0 fits every table. A control in the corner
     shows the zoom (click for 100%) with zoom and fit buttons. The view is
     not saved with the design; table positions are.
+-   **Builder guide** (`BuilderGuide.tsx`): numbered steps (tables, joins
+    and join kinds, columns, totals and groups, filters with the
+    on/off checkbox, sort and limit), moving around the canvas, shortcuts,
+    and when to continue in the SQL Editor. It fills the right panel while
+    the canvas is empty; with tables on the canvas it is a collapsed
+    section at the bottom of the panel that expands over the settings
+    (choosing a tab or clicking a join closes it), like the SQL Editor's.
 -   **Clear** (toolbar) empties the design after a confirmation: tables,
     joins, columns, filters, sorting, the result, and the canvas position
     and zoom. The name is kept, and a saved design changes only on Save.

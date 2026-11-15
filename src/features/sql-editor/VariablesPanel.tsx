@@ -135,7 +135,7 @@ const TYPE_GUIDE: { type: string; what: string; sql: string }[] = [
   },
 ];
 
-function GuideSection({ title, children }: { title: string; children: React.ReactNode }) {
+export function GuideSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2 border-b border-border px-4 py-3.5 last:border-b-0">
       <h3 className="text-[12px] font-semibold text-foreground">{title}</h3>
@@ -152,7 +152,7 @@ function Code({ children }: { children: string }) {
   );
 }
 
-function Key({ children }: { children: string }) {
+export function Key({ children }: { children: string }) {
   return (
     <kbd className="border border-border bg-surface-2 px-1 py-px font-mono text-[10.5px] text-muted-foreground">
       {children}

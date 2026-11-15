@@ -2,7 +2,8 @@
  * The Query Builder's right panel: what to show (Columns), which rows (Filters), in what order
  * (Sort) and how the tables are linked (Joins).
  */
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, BookOpen, ChevronDown, ChevronUp, Plus, Trash2, X } from "lucide-react";
 import type {
   BuilderAggregate,
   BuilderColumn,
@@ -25,6 +26,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ValueInput } from "@/features/sql-editor/ValueInput";
 import { valueProblem } from "@/features/sql-editor/model";
+import { BuilderGuide } from "./BuilderGuide";
 import {
   AGGREGATE_LABELS,
   aggregatesFor,
@@ -75,6 +77,9 @@ const NONE = "\u0000none";
 export function Inspector(props: Props) {
   const { doc, tab, onTab } = props;
   const { model } = doc;
+  const [guideOpen, setGuideOpen] = useState(false);
+  // Choosing a tab, or clicking a join on the canvas, brings the settings back in front.
+  useEffect(() => setGuideOpen(false), [tab, props.selectedJoin]);
   const filters = countConditions(model.filters.items);
   const tabs: { id: InspectorTab; label: string; count: number }[] = [
     { id: "columns", label: "Columns", count: model.columns.length },
@@ -83,11 +88,27 @@ export function Inspector(props: Props) {
     { id: "joins", label: "Joins", count: model.joins.length },
   ];
 
+  // With an empty canvas the panel is the guide; after that the guide waits at the bottom.
+  if (model.tables.length === 0)
+    return (
+      <aside className="flex h-full min-h-0 flex-col bg-surface">
+        <div className="flex h-10 shrink-0 items-center border-b border-border px-4">
+          <h2 className="text-[13px] font-semibold">Builder guide</h2>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <BuilderGuide />
+        </div>
+      </aside>
+    );
+
   return (
     <aside className="flex h-full min-h-0 flex-col bg-surface">
       <Segmented
         value={tab}
-        onValueChange={(v) => onTab(v as InspectorTab)}
+        onValueChange={(v) => {
+          setGuideOpen(false);
+          onTab(v as InspectorTab);
+        }}
         aria-label="Query settings"
         className="shrink-0 border-x-0 border-t-0"
       >
@@ -98,12 +119,8 @@ export function Inspector(props: Props) {
           </SegmentedItem>
         ))}
       </Segmented>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {model.tables.length === 0 ? (
-          <p className="text-xs leading-relaxed text-subtle-foreground">
-            Add a table to the canvas first. Then choose columns, filters and sorting here.
-          </p>
-        ) : tab === "columns" ? (
+      <div className={cn("min-h-0 flex-1 overflow-y-auto p-3", guideOpen && "hidden")}>
+        {tab === "columns" ? (
           <ColumnsTab {...props} />
         ) : tab === "filters" ? (
           <FiltersTab {...props} />
@@ -113,6 +130,28 @@ export function Inspector(props: Props) {
           <JoinsTab {...props} />
         )}
       </div>
+
+      <section className={cn("flex flex-col border-t border-border", guideOpen && "min-h-0 flex-1")}>
+        <button
+          type="button"
+          aria-expanded={guideOpen}
+          onClick={() => setGuideOpen((o) => !o)}
+          className="flex h-9 shrink-0 items-center gap-2 px-3 text-left outline-none hover:bg-surface-2 focus-visible:shadow-[inset_0_0_0_1px_var(--primary)]"
+        >
+          <BookOpen className="size-3.5 text-muted-foreground" />
+          <span className="flex-1 text-[13px] font-semibold">Builder guide</span>
+          {guideOpen ? (
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          ) : (
+            <ChevronUp className="size-3.5 text-muted-foreground" />
+          )}
+        </button>
+        {guideOpen && (
+          <div className="min-h-0 flex-1 overflow-y-auto border-t border-border">
+            <BuilderGuide />
+          </div>
+        )}
+      </section>
     </aside>
   );
 }
