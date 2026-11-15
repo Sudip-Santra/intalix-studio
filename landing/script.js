@@ -142,7 +142,7 @@ function renderBuilder() {
         ${topBar("Revenue by region")}
         <div class="canvas" data-canvas>
           <div class="canvas__hint"><b>Drag a table here to start</b><span>Tables are joined automatically where they are linked.</span></div>
-          <svg class="join" data-join><path d="M258 49 C 310 49, 310 99, 362 99" /></svg>
+          <svg class="join" data-join><path d="M258 101 C 310 101, 310 127, 362 127" /><rect x="255" y="98" width="6" height="6" /><rect x="359" y="124" width="6" height="6" /></svg>
           <span class="join__label">Matching</span>
           ${table("orders", "tc--a", [
             ["id", "bigint", "key"],

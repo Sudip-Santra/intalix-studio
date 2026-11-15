@@ -1653,6 +1653,13 @@ this section wins.
 -   **Clear** (toolbar) empties the design after a confirmation: tables,
     joins, columns, filters, sorting, the result, and the canvas position
     and zoom. The name is kept, and a saved design changes only on Save.
+-   **Join lines** run from column to column: one curve per joined pair,
+    from the column's row on one card to the matching row on the other
+    (a small square at each end, the join's label on the first line).
+    Lines follow the rows when a card's column list scrolls. Panning and
+    card dragging always end when the mouse button is released, even
+    when the release lands elsewhere (e.g. on the result panel's
+    splitter), and presses at the canvas edges are left to the splitters.
 -   **Joins:** adding a table joins it automatically from the foreign
     keys between it and the tables already there, in either direction,
     including multi-column keys. Without a key, a hint asks to drag a
