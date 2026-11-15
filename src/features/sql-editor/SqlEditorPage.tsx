@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import {
   client,
-  type ReportRun,
   type SavedQuery,
   type SqlVariableReference,
   type VariableDef,
@@ -56,17 +55,25 @@ import { VariablesPanel } from "./VariablesPanel";
 
 const ROW_LIMITS = [100, 500, 1000, 5000, 10000];
 
-/** A request from another page to open a report's query (`nonce` makes each request new). */
-export interface OpenReportQuery {
+/**
+ * A request from another page (Reports, Query Builder) to open a query here. `nonce` makes
+ * each request new.
+ */
+export interface OpenQueryRequest {
   nonce: number;
-  run: ReportRun;
+  /** The saved query it belongs to, if any. */
+  queryId: string | null;
+  name: string;
+  sql: string;
+  /** Variables with the values to start from. */
+  variables: VariableDef[];
 }
 
 type Props = {
   profile: ConnectionProfile;
   /** True while this section is showing (keyboard shortcuts only apply then). */
   active: boolean;
-  openRequest?: OpenReportQuery | null;
+  openRequest?: OpenQueryRequest | null;
 };
 
 export function SqlEditorPage({ profile, active, openRequest = null }: Props) {
@@ -106,6 +113,7 @@ export function SqlEditorPage({ profile, active, openRequest = null }: Props) {
   const changed = !sameDraft(draft, baseline);
 
   useEffect(() => {
+    if (!active) return;
     let live = true;
     client.queries
       .list()
@@ -117,7 +125,8 @@ export function SqlEditorPage({ profile, active, openRequest = null }: Props) {
     return () => {
       live = false;
     };
-  }, []);
+    // Reloaded on each visit: the Query Builder saves queries too.
+  }, [active]);
 
   /* ------------------------------- language service ------------------------------- */
 
@@ -291,28 +300,28 @@ export function SqlEditorPage({ profile, active, openRequest = null }: Props) {
     }
   }
 
-  // A report's query, opened from Reports: the saved query when it still has the same SQL
-  // (with the report's filter values, so differences show as unsaved changes), otherwise a
-  // new unsaved query. Waits for the saved list so it can tell which applies.
+  // A query handed over by Reports or the Query Builder: the saved query when it still has the
+  // same SQL (with the given filter values, so differences show as unsaved changes), otherwise
+  // a new unsaved query. Waits for the saved list so it can tell which applies.
   const handledOpen = useRef(0);
   useEffect(() => {
     if (!openRequest || !savedLoaded || openRequest.nonce === handledOpen.current) return;
     handledOpen.current = openRequest.nonce;
-    const { run } = openRequest;
-    const variables = structuredClone(run.variables.map((v) => ({ ...v, default: run.values[v.name] ?? v.default })));
-    const source = run.queryId ? saved.find((q) => q.id === run.queryId) : undefined;
+    const request = openRequest;
+    const variables = structuredClone(request.variables);
+    const source = request.queryId ? saved.find((q) => q.id === request.queryId) : undefined;
     guard(() => {
-      if (source && source.sql === run.sql) {
+      if (source && source.sql === request.sql) {
         openDraft({ ...toDraft(source), variables }, toDraft(source));
       } else {
         openDraft({
           id: "",
           name: uniqueName(
-            run.queryName || run.title,
+            request.name || "Untitled Query",
             saved.map((q) => q.name),
           ),
           description: "",
-          sql: run.sql,
+          sql: request.sql,
           variables,
         });
       }

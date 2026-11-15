@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { BarChart3, Database, FileCode2, LayoutTemplate, Lock, Plus, type LucideIcon } from "lucide-react";
+import { BarChart3, Database, FileCode2, LayoutTemplate, Lock, Plus, Workflow, type LucideIcon } from "lucide-react";
 import {
   client,
   type CompletionCatalog,
@@ -22,10 +22,11 @@ import { hasUnsavedWork, initialTabsState, tabsReducer } from "./tabs-state";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace-context";
 import { SEPARATOR_CLASS } from "./styles";
 import { TemplatesPage } from "@/features/templates/TemplatesPage";
-import { SqlEditorPage, type OpenReportQuery } from "@/features/sql-editor/SqlEditorPage";
+import { SqlEditorPage, type OpenQueryRequest } from "@/features/sql-editor/SqlEditorPage";
+import { BuilderPage } from "@/features/builder/BuilderPage";
 import { ReportsPage } from "@/features/reports/ReportsPage";
 
-type Section = "explorer" | "sql" | "templates" | "reports";
+type Section = "explorer" | "sql" | "builder" | "templates" | "reports";
 
 type WorkspacePageProps = {
   profile: ConnectionProfile;
@@ -41,8 +42,14 @@ export function WorkspacePage({ profile, onSwitch, onManageConnections, onDiscon
   const [templatesOpened, setTemplatesOpened] = useState(false);
   const [sqlOpened, setSqlOpened] = useState(false);
   const [reportsOpened, setReportsOpened] = useState(false);
-  /** A report's query to open in the SQL Editor. */
-  const [openReportQuery, setOpenReportQuery] = useState<OpenReportQuery | null>(null);
+  const [builderOpened, setBuilderOpened] = useState(false);
+  /** A query handed to the SQL Editor by Reports or the Query Builder. */
+  const [openQuery, setOpenQuery] = useState<OpenQueryRequest | null>(null);
+  const openInEditor = (query: Omit<OpenQueryRequest, "nonce">) => {
+    setOpenQuery((r) => ({ ...query, nonce: (r?.nonce ?? 0) + 1 }));
+    setSqlOpened(true);
+    setSection("sql");
+  };
   const [database, setDatabase] = useState<DatabaseInfo | null>(null);
   const [catalog, setCatalog] = useState<CompletionCatalog>();
   /** Tabs waiting for "discard unsaved work?" confirmation before closing. */
@@ -136,12 +143,18 @@ export function WorkspacePage({ profile, onSwitch, onManageConnections, onDiscon
               if (next === "templates") setTemplatesOpened(true);
               if (next === "sql") setSqlOpened(true);
               if (next === "reports") setReportsOpened(true);
+              if (next === "builder") setBuilderOpened(true);
               setSection(next);
             }}
           />
           {sqlOpened && (
             <div hidden={section !== "sql"} className="min-w-0 flex-1">
-              <SqlEditorPage profile={profile} active={section === "sql"} openRequest={openReportQuery} />
+              <SqlEditorPage profile={profile} active={section === "sql"} openRequest={openQuery} />
+            </div>
+          )}
+          {builderOpened && (
+            <div hidden={section !== "builder"} className="min-w-0 flex-1">
+              <BuilderPage profile={profile} active={section === "builder"} onOpenInEditor={openInEditor} />
             </div>
           )}
           {reportsOpened && (
@@ -153,11 +166,14 @@ export function WorkspacePage({ profile, onSwitch, onManageConnections, onDiscon
                   setSqlOpened(true);
                   setSection("sql");
                 }}
-                onOpenInEditor={(run) => {
-                  setOpenReportQuery((r) => ({ nonce: (r?.nonce ?? 0) + 1, run }));
-                  setSqlOpened(true);
-                  setSection("sql");
-                }}
+                onOpenInEditor={(run) =>
+                  openInEditor({
+                    queryId: run.queryId,
+                    name: run.queryName || run.title,
+                    sql: run.sql,
+                    variables: run.variables.map((v) => ({ ...v, default: run.values[v.name] ?? v.default })),
+                  })
+                }
               />
             </div>
           )}
@@ -246,6 +262,7 @@ function IconRail({ section, onSelect }: { section: Section; onSelect: (section:
   const items: { icon: LucideIcon; label: string; section?: Section }[] = [
     { icon: Database, label: "Database Explorer", section: "explorer" },
     { icon: FileCode2, label: "SQL Editor", section: "sql" },
+    { icon: Workflow, label: "Query Builder", section: "builder" },
     { icon: LayoutTemplate, label: "Report Templates", section: "templates" },
     { icon: BarChart3, label: "Reports", section: "reports" },
   ];

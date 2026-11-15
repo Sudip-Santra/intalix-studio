@@ -108,6 +108,10 @@ export const tauriClient: IntalixClient = {
     remove: (id) => call("queries_delete", { id }),
   },
 
+  builder: {
+    sql: (model) => call("builder_sql", { model }),
+  },
+
   reports: {
     generate: (connectionId, request, signal) => cancellable("report_generate", { connectionId, request }, signal),
     preview: (connectionId, request, signal) => cancellable("report_preview", { connectionId, request }, signal),

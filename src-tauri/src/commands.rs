@@ -270,6 +270,12 @@ pub async fn sql_column_values(
         .await
 }
 
+/// The SQL for a Query Builder design. Pure: nothing is read or run.
+#[tauri::command]
+pub fn builder_sql(model: crate::builder::BuilderModel) -> crate::builder::Generated {
+    crate::builder::generate(&model)
+}
+
 #[tauri::command]
 pub async fn report_generate(
     app: tauri::AppHandle,

@@ -34,6 +34,7 @@
     "allow-sql-run",
     "allow-sql-variable-options",
     "allow-sql-column-values",
+    "allow-builder-sql",
     "allow-report-generate",
     "allow-report-open",
     "allow-report-preview",

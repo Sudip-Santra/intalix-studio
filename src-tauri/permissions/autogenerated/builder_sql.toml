@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-builder-sql"
+description = "Enables the builder_sql command without any pre-configured scope."
+commands.allow = ["builder_sql"]
+
+[[permission]]
+identifier = "deny-builder-sql"
+description = "Denies the builder_sql command without any pre-configured scope."
+commands.deny = ["builder_sql"]

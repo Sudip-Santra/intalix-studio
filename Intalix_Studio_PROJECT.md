@@ -1345,7 +1345,7 @@ this section wins.
 | SQL workspace: editor with PostgreSQL syntax and schema autocomplete, run selection, cancel, row limit, typed result grid, read-only statement guard | UI done, simulated backend |
 | Right-click menus (pgAdmin-style, read-only items) on explorer, tabs and result grid; browser menu suppressed | UI done |
 | Real backend: connections, credential storage, schema introspection, read-only query execution, cancellation | Done, tested against PostgreSQL 17 |
-| Command allow-list: the window may call only the 33 declared backend commands | Done |
+| Command allow-list: the window may call only the 34 declared backend commands | Done |
 | Report template designer: built-in templates, live true-size preview with real pagination, full design settings, save/duplicate/delete | Done, stored in local SQLite |
 | SQL Editor: Rust PostgreSQL language service (hints, live diagnostics, server check), typed `{{variables}}` as filters, saved queries | Done, stored in local SQLite |
 | Report generation: SQL Editor query + report template → PDF (Typst) and Excel (rust_xlsxwriter), Save dialog, Open / Show in folder | Done |
@@ -1620,6 +1620,65 @@ this section wins.
     `report_save_copy`, `report_delete`; `report_open` now takes a
     history id and format.
 
+### 24.3.5 Query Builder (2026-11-15)
+
+-   **Purpose:** build a query without writing SQL. A new rail section
+    between SQL Editor and Report Templates.
+-   **Output is an ordinary query:** the design becomes one SELECT plus
+    `{{variable}}` filters, exactly what the SQL Editor works with. Run,
+    Save, Report and the Reports history therefore behave the same.
+    **Open in SQL Editor** continues by hand for what the builder doesn't
+    cover (sub-queries, UNION, window functions, expressions, CASE).
+-   **Layout:** left, saved designs and the database's tables (search;
+    drag onto the canvas or double-click). Centre, the canvas, and below
+    it Result / SQL (the generated SQL, read-only, Copy SQL). Right, a
+    panel with Columns, Filters, Sort and Joins.
+-   **Canvas:** tables are cards (drag by the title; × removes the table
+    and everything using it). Columns show primary-key and link icons and
+    their type; ticking a column shows it in the result. The first table
+    is where the query starts.
+-   **Joins:** adding a table joins it automatically from the foreign
+    keys between it and the tables already there, in either direction,
+    including multi-column keys. Without a key, a hint asks to drag a
+    column onto the matching column of another table, which creates the
+    join (or adds a column pair to it). Joins tab: which rows to keep in
+    plain words (matching rows only / all of A / all of B / all rows of
+    both = INNER / LEFT / RIGHT / FULL), the column pairs, remove. A table
+    can be on the canvas twice (alias `name_2`). A table that isn't joined
+    blocks the query with a message instead of producing a cross join.
+-   **Columns:** order, optional heading, and a summary per column (count,
+    count unique, sum, average, smallest, largest; by type) plus "Row
+    count". With any summary, the other columns become the GROUP BY
+    automatically, and the panel says "One row for each …". Nothing
+    ticked means every column. "Remove duplicate rows" = DISTINCT.
+-   **Filters:** column, comparison in plain words by type (is, contains,
+    is one of, is between, is empty, …) and a value. Every value is a
+    `{{variable}}` with the SQL Editor's inputs: date picker, date range,
+    and Multi-select that lists the column's own values. The checkbox on
+    a filter switches it off without removing it (same meaning as
+    Required). Match all / any, one level of groups, and filters on totals
+    (HAVING) once the query has summaries.
+-   **Sort:** by shown columns (or any column when none are chosen),
+    direction, and "keep only the first N rows" (LIMIT).
+-   **SQL generation** is in the backend (`src-tauri/src/builder.rs`,
+    command `builder_sql`, pure). Every name is written as an identifier
+    quoted when needed (reserved words, upper case, spaces), and a value
+    can only be a variable with a valid name, so a design can never inject
+    SQL. Problems are returned with the id of the table, join, column or
+    filter concerned and shown there. Unit tests also run the generated
+    SQL through the language service. The simulated backend has a compact
+    TypeScript port (`mock/builder.ts`) for browser previews only.
+-   **Drag and drop in the desktop app:** the window has
+    `dragDropEnabled: false` (tauri.conf.json). With Tauri's default, the
+    native file-drop handler swallows drags inside the page, so tables
+    and columns could not be dragged. Nothing in the app uses native
+    file drops (the template logo uses a file picker).
+-   **Saving:** a design is a saved query with its design in a new
+    `builder` JSON column (migration 0005), so it also appears in the SQL
+    Editor. Saving it from the SQL Editor keeps the design while the SQL
+    is unchanged (e.g. new filter values); SQL edited by hand drops the
+    design and it becomes a plain SQL query.
+
 ### 24.4 Notes for the backend
 
 -   Query results use a typed cell model (`Cell` in
@@ -1647,6 +1706,7 @@ src-tauri/src/
 ├── storage.rs       SQLite with versioned migrations (src-tauri/migrations)
 ├── templates.rs     report template validation
 ├── saved_queries.rs saved SQL Editor queries and their validation
+├── builder.rs       Query Builder: design model → SQL
 ├── report/          report generation (PDF via Typst, Excel via rust_xlsxwriter)
 │   ├── mod.rs       request, streaming sink, file writing
 │   ├── template.rs  template definition with defaults

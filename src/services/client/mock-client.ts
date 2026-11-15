@@ -31,6 +31,7 @@ import {
   relationColumns,
   relationDetail,
 } from "./mock/catalog";
+import { mockBuilderSql } from "./mock/builder";
 import { simulateQuery, wait } from "./mock/query";
 import {
   loadMockQueries,
@@ -259,6 +260,10 @@ export const mockClient: IntalixClient = {
       await wait(100);
       removeMockQuery(id);
     },
+  },
+
+  builder: {
+    sql: async (model) => mockBuilderSql(model),
   },
 
   reports: {

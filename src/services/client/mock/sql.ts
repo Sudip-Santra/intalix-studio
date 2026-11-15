@@ -267,8 +267,12 @@ export function saveMockQuery(draft: SavedQueryDraft, id?: string): SavedQuery {
   const existing = id ? list.find((q) => q.id === id) : undefined;
   if (id && !existing) throw new Error("This query no longer exists.");
   if (!draft.name.trim()) throw new Error("Give the query a name.");
+  // Like the backend: without a design in the draft, the stored one survives only while the
+  // SQL is the same.
+  const builder = draft.builder ?? (existing && existing.sql === draft.sql ? existing.builder : null) ?? null;
   const saved: SavedQuery = {
     ...structuredClone(draft),
+    builder: structuredClone(builder),
     name: draft.name.trim(),
     id: existing?.id ?? crypto.randomUUID(),
     createdAt: existing?.createdAt ?? now,

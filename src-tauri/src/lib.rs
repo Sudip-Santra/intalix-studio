@@ -1,6 +1,7 @@
 // Tests may unwrap and panic freely; production code may not (see Cargo.toml lints).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod builder;
 mod commands;
 mod error;
 mod jobs;
@@ -90,6 +91,7 @@ pub fn run() {
             commands::sql_run,
             commands::sql_variable_options,
             commands::sql_column_values,
+            commands::builder_sql,
             commands::report_generate,
             commands::report_open,
             commands::report_preview,

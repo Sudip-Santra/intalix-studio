@@ -22,6 +22,8 @@ pub struct SavedQuery {
     pub description: String,
     pub sql: String,
     pub variables: Vec<VariableDef>,
+    /// The Query Builder design, for queries made there.
+    pub builder: Option<serde_json::Value>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -35,6 +37,10 @@ pub struct SavedQueryDraft {
     pub sql: String,
     #[serde(default)]
     pub variables: Vec<VariableDef>,
+    /// The Query Builder design. When absent, an existing design is kept only if the SQL is
+    /// unchanged (the SQL Editor saving new filter values); edited SQL drops the design.
+    #[serde(default)]
+    pub builder: Option<serde_json::Value>,
 }
 
 pub fn validate_query_id(id: &str) -> AppResult<()> {
@@ -72,6 +78,9 @@ pub fn validate_draft(mut draft: SavedQueryDraft) -> AppResult<SavedQueryDraft> 
         return Err(AppError::invalid("The query contains a null character."));
     }
     validate_definitions(&draft.variables)?;
+    if let Some(builder) = &draft.builder {
+        crate::builder::validate_model(builder)?;
+    }
     Ok(draft)
 }
 
@@ -86,6 +95,7 @@ mod tests {
             name: name.into(),
             description: String::new(),
             sql: sql.into(),
+            builder: None,
             variables: vec![VariableDef {
                 name: "start".into(),
                 label: "Start".into(),

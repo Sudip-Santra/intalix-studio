@@ -319,6 +319,8 @@ export interface SavedQuery {
   description: string;
   sql: string;
   variables: VariableDef[];
+  /** The Query Builder design, for queries made there. */
+  builder: BuilderModel | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -328,6 +330,114 @@ export interface SavedQueryDraft {
   description: string;
   sql: string;
   variables: VariableDef[];
+  /**
+   * The Query Builder design. When left out, a stored design is kept only while the SQL is
+   * unchanged; SQL edited by hand drops it.
+   */
+  builder?: BuilderModel | null;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Query Builder (mirrors src-tauri/src/builder.rs)
+ * ---------------------------------------------------------------------------------------- */
+
+export type BuilderJoinKind = "inner" | "left" | "right" | "full";
+export type BuilderAggregate = "none" | "count" | "count_distinct" | "sum" | "avg" | "min" | "max";
+export type BuilderOp =
+  | "eq"
+  | "ne"
+  | "lt"
+  | "le"
+  | "gt"
+  | "ge"
+  | "contains"
+  | "not_contains"
+  | "starts_with"
+  | "ends_with"
+  | "in"
+  | "not_in"
+  | "between"
+  | "is_null"
+  | "is_not_null"
+  | "is_true"
+  | "is_false";
+
+/** A table on the canvas. The first one is the FROM table. */
+export interface BuilderTable {
+  id: string;
+  schema: string;
+  name: string;
+  /** Name used in the SQL; differs from `name` when a table is on the canvas twice. */
+  alias: string;
+  x: number;
+  y: number;
+}
+
+export interface BuilderJoin {
+  id: string;
+  kind: BuilderJoinKind;
+  /** Table ids. */
+  left: string;
+  right: string;
+  on: { leftColumn: string; rightColumn: string }[];
+}
+
+export interface BuilderColumn {
+  id: string;
+  /** Table id; null with `count` is the number of rows. */
+  table: string | null;
+  column: string;
+  aggregate: BuilderAggregate;
+  /** Heading; empty for the default. */
+  alias: string;
+}
+
+export interface BuilderCondition {
+  type: "condition";
+  id: string;
+  table: string;
+  column: string;
+  /** The column holds text. */
+  text: boolean;
+  /** Filter on a total instead of on each row. */
+  aggregate: BuilderAggregate;
+  op: BuilderOp;
+  /** The `{{variable}}` holding the value. */
+  variable: string;
+}
+
+export interface BuilderGroup {
+  type: "group";
+  id: string;
+  match: "all" | "any";
+  items: BuilderFilterItem[];
+}
+
+export type BuilderFilterItem = BuilderCondition | BuilderGroup;
+
+export interface BuilderSort {
+  /** An output column id; otherwise `table` and `column`. */
+  output: string | null;
+  table: string | null;
+  column: string;
+  descending: boolean;
+}
+
+export interface BuilderModel {
+  tables: BuilderTable[];
+  joins: BuilderJoin[];
+  /** Output columns in order. Empty means every column. */
+  columns: BuilderColumn[];
+  filters: { match: "all" | "any"; items: BuilderFilterItem[] };
+  sort: BuilderSort[];
+  distinct: boolean;
+  limit: number | null;
+}
+
+export interface BuilderSql {
+  /** Empty when there are no tables yet or a problem blocks the query. */
+  sql: string;
+  problems: { message: string; target: string | null }[];
 }
 
 /** Offsets are UTF-16 code units, exactly as the editor counts them. */
@@ -549,6 +659,10 @@ export interface IntalixClient {
     /** Creates a saved query, or replaces the one with `id`. */
     save(draft: SavedQueryDraft, id?: string): Promise<SavedQuery>;
     remove(id: string): Promise<void>;
+  };
+  builder: {
+    /** The SQL for a Query Builder design. Nothing is read or run. */
+    sql(model: BuilderModel): Promise<BuilderSql>;
   };
   reports: {
     /**

@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "sql_run",
     "sql_variable_options",
     "sql_column_values",
+    "builder_sql",
     "report_generate",
     "report_open",
     "report_preview",

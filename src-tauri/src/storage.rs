@@ -251,11 +251,16 @@ impl Store {
     ) -> AppResult<SavedQuery> {
         let variables = serde_json::to_string(&draft.variables)
             .map_err(|e| AppError::internal("saving query", e))?;
+        let builder = draft.builder.as_ref().map(to_json).transpose()?;
         let now = now_iso();
+        // Without a design in the draft, the stored one survives only while the SQL is the same.
         sqlx::query(
-            "INSERT INTO saved_queries (id, name, description, sql_text, variables, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?) \
+            "INSERT INTO saved_queries (id, name, description, sql_text, variables, builder, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (id) DO UPDATE SET name = excluded.name, description = excluded.description, \
+                 builder = CASE WHEN excluded.builder IS NOT NULL THEN excluded.builder \
+                                WHEN saved_queries.sql_text = excluded.sql_text THEN saved_queries.builder \
+                                ELSE NULL END, \
                  sql_text = excluded.sql_text, variables = excluded.variables, updated_at = excluded.updated_at",
         )
         .bind(id)
@@ -263,6 +268,7 @@ impl Store {
         .bind(&draft.description)
         .bind(&draft.sql)
         .bind(&variables)
+        .bind(&builder)
         .bind(&now)
         .bind(&now)
         .execute(&self.pool)
@@ -394,7 +400,10 @@ fn row_to_report_run(r: &sqlx::sqlite::SqliteRow) -> AppResult<ReportRun> {
 
 fn row_to_saved_query(r: &sqlx::sqlite::SqliteRow) -> AppResult<SavedQuery> {
     let variables: String = r.try_get("variables")?;
+    let builder: Option<String> = r.try_get("builder")?;
     Ok(SavedQuery {
+        // A design that can't be read leaves a plain SQL query, not a lost one.
+        builder: builder.and_then(|b| serde_json::from_str(&b).ok()),
         id: r.try_get("id")?,
         name: r.try_get("name")?,
         description: r.try_get("description")?,
@@ -558,10 +567,25 @@ mod tests {
                 }),
                 help: String::new(),
             }],
+            builder: Some(serde_json::json!({"tables": [{"id": "t1", "name": "s"}]})),
         };
         let saved = store.upsert_saved_query("q1", &draft).await.unwrap();
         assert_eq!(saved.variables, draft.variables);
         assert_eq!(saved.sql, draft.sql);
+        assert_eq!(saved.builder, draft.builder);
+
+        // Saved from the SQL Editor (no design sent): kept while the SQL is the same …
+        let mut values_only = draft.clone();
+        values_only.builder = None;
+        values_only.description = "Other values".into();
+        let kept = store.upsert_saved_query("q1", &values_only).await.unwrap();
+        assert_eq!(kept.builder, draft.builder);
+        // … and dropped once the SQL is edited by hand.
+        let mut edited = values_only.clone();
+        edited.sql = "SELECT 1".into();
+        let dropped = store.upsert_saved_query("q1", &edited).await.unwrap();
+        assert_eq!(dropped.builder, None);
+        store.upsert_saved_query("q1", &draft).await.unwrap();
 
         let mut renamed = draft.clone();
         renamed.name = "Sales 2".into();
