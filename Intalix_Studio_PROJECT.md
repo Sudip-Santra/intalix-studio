@@ -1637,6 +1637,15 @@ this section wins.
     and everything using it). Columns show primary-key and link icons and
     their type; ticking a column shows it in the result. The first table
     is where the query starts.
+-   **Moving around:** the canvas is endless. Drag its background (hand
+    cursor) or use the middle button to pan; the wheel scrolls (Shift for
+    sideways); Ctrl + wheel zooms at the pointer (25%–200%), also
+    Ctrl + / −, and Ctrl + 0 fits every table. A control in the corner
+    shows the zoom (click for 100%) with zoom and fit buttons. The view is
+    not saved with the design; table positions are.
+-   **Clear** (toolbar) empties the design after a confirmation: tables,
+    joins, columns, filters, sorting, the result, and the canvas position
+    and zoom. The name is kept, and a saved design changes only on Save.
 -   **Joins:** adding a table joins it automatically from the foreign
     keys between it and the tables already there, in either direction,
     including multi-column keys. Without a key, a hint asks to drag a

@@ -14,6 +14,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import {
   AlertTriangle,
   Check,
+  Eraser,
   Copy,
   FileCode2,
   FileOutput,
@@ -51,6 +52,7 @@ import { Canvas, TABLE_MIME } from "./Canvas";
 import { Inspector, type InspectorTab } from "./Inspector";
 import {
   blankDoc,
+  emptyModel,
   connect,
   docFromSaved,
   newId,
@@ -104,6 +106,23 @@ export function BuilderPage({ profile, active, onOpenInEditor }: Props) {
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
   const [pendingDelete, setPendingDelete] = useState<SavedQuery | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pendingClear, setPendingClear] = useState(false);
+  /** Bumped by Clear so the canvas goes back to its starting position and zoom. */
+  const [canvasKey, setCanvasKey] = useState(0);
+
+  /** Empties the design (tables, joins, columns, filters, sorting); the name is kept. */
+  function clear() {
+    setPendingClear(false);
+    abortSilently();
+    setDoc((d) => ({ ...d, model: emptyModel(), variables: [] }));
+    setRun({ status: "idle" });
+    setNotice(null);
+    setShowProblems(false);
+    setSelectedJoin(null);
+    setTab("columns");
+    setBottom("results");
+    setCanvasKey((k) => k + 1);
+  }
 
   const nameRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -536,6 +555,17 @@ export function BuilderPage({ profile, active, onOpenInEditor }: Props) {
           )}
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <Tooltip content="Remove everything from the canvas and start again">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-danger hover:bg-danger-soft hover:text-danger"
+                disabled={doc.model.tables.length === 0}
+                onClick={() => setPendingClear(true)}
+              >
+                <Eraser /> Clear
+              </Button>
+            </Tooltip>
             <Tooltip content="Continue by hand: opens the generated SQL in the SQL Editor">
               <Button
                 size="sm"
@@ -600,6 +630,7 @@ export function BuilderPage({ profile, active, onOpenInEditor }: Props) {
                   )}
                   <div className="min-h-0 flex-1">
                     <Canvas
+                      key={canvasKey}
                       model={doc.model}
                       relations={relations}
                       failed={failed}
@@ -705,6 +736,19 @@ export function BuilderPage({ profile, active, onOpenInEditor }: Props) {
           setPendingSwitch(null);
         }}
         onCancel={() => setPendingSwitch(null)}
+      />
+      <ConfirmDialog
+        open={pendingClear}
+        title="Clear the canvas?"
+        description={
+          doc.id
+            ? "All tables, joins, columns, filters and sorting are removed. The saved design changes only when you save."
+            : "All tables, joins, columns, filters and sorting are removed."
+        }
+        confirmLabel="Clear"
+        tone="danger"
+        onConfirm={clear}
+        onCancel={() => setPendingClear(false)}
       />
       <ConfirmDialog
         open={pendingDelete !== null}

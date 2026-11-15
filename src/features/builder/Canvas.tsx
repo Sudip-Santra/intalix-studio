@@ -1,13 +1,15 @@
 /**
  * The Query Builder canvas: tables as cards, joins as lines between them.
  *
+ * - The canvas is endless: drag its background to move around, Ctrl + wheel (or Ctrl + / −)
+ *   to zoom, Ctrl + 0 to fit everything. The wheel alone scrolls.
  * - Drop a table from the list to add it. Drag a card by its title to move it.
  * - Tick a column to show it in the result.
  * - Drag a column onto a column of another table to join the two tables on them.
  * - Click a join's label to edit it.
  */
-import { useRef, useState } from "react";
-import { AlertTriangle, GripVertical, KeyRound, Link2, Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, GripVertical, KeyRound, Link2, Loader2, Maximize, Minus, Plus, X } from "lucide-react";
 import type { BuilderJoin, BuilderModel, BuilderTable } from "@/services/client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -19,6 +21,17 @@ const COLUMN_MIME = "application/x-intalix-column";
 
 const CARD_W = 236;
 const HEAD_H = 32;
+/** Tallest a card gets (title + column list), for fitting the view. */
+const CARD_MAX_H = 300;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 2;
+
+/** Where the canvas is looking: screen = world × scale + (x, y). */
+interface View {
+  x: number;
+  y: number;
+  scale: number;
+}
 
 const JOIN_SHORT = { inner: "Matching", left: "All left", right: "All right", full: "All rows" } as const;
 
@@ -51,29 +64,123 @@ export function Canvas({
   onConnect,
   onSelectJoin,
 }: Props) {
-  const scroller = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   /** The column being dragged to make a join. */
   const [dragging, setDragging] = useState<{ table: string; column: string } | null>(null);
+  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+  const pan = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const tablesRef = useRef(model.tables);
+  tablesRef.current = model.tables;
 
-  const width = Math.max(0, ...model.tables.map((t) => t.x)) + CARD_W + 400;
-  const height = Math.max(0, ...model.tables.map((t) => t.y)) + 700;
-
-  /** Pointer position in canvas coordinates. */
+  /** Pointer position in canvas (world) coordinates. */
   const point = (clientX: number, clientY: number) => {
-    const el = scroller.current;
+    const el = outer.current;
     if (!el) return { x: 0, y: 0 };
     const box = el.getBoundingClientRect();
-    return { x: clientX - box.left + el.scrollLeft, y: clientY - box.top + el.scrollTop };
+    return { x: (clientX - box.left - view.x) / view.scale, y: (clientY - box.top - view.y) / view.scale };
   };
+
+  /** Zooms keeping the given screen point (default: the centre) where it is. */
+  const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
+    const el = outer.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const px = (clientX ?? box.left + box.width / 2) - box.left;
+    const py = (clientY ?? box.top + box.height / 2) - box.top;
+    setView((v) => {
+      const scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.scale * factor));
+      const k = scale / v.scale;
+      return { scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k };
+    });
+  }, []);
+
+  /** Shows every table, at 100% when they fit. */
+  const fit = useCallback(() => {
+    const el = outer.current;
+    const tables = tablesRef.current;
+    if (!el || tables.length === 0) return setView({ x: 0, y: 0, scale: 1 });
+    const box = el.getBoundingClientRect();
+    const left = Math.min(...tables.map((t) => t.x));
+    const top = Math.min(...tables.map((t) => t.y));
+    const w = Math.max(...tables.map((t) => t.x)) + CARD_W - left;
+    const h = Math.max(...tables.map((t) => t.y)) + CARD_MAX_H - top;
+    const scale = Math.min(1, Math.max(MIN_ZOOM, Math.min((box.width - 80) / w, (box.height - 80) / h)));
+    setView({ scale, x: (box.width - w * scale) / 2 - left * scale, y: (box.height - h * scale) / 2 - top * scale });
+  }, []);
+
+  useEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    // Not passive, so Ctrl + wheel zooms the canvas instead of the whole window.
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+        return;
+      }
+      // A long column list scrolls itself.
+      const list = (e.target as Element).closest?.("[data-card-scroll]");
+      if (list && list.scrollHeight > list.clientHeight) return;
+      e.preventDefault();
+      setView((v) => ({
+        ...v,
+        x: v.x - (e.shiftKey ? e.deltaY : e.deltaX),
+        y: v.y - (e.shiftKey ? 0 : e.deltaY),
+      }));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      // Only while the canvas is showing.
+      if (!(e.ctrlKey || e.metaKey) || el.offsetParent === null) return;
+      if (e.key === "=" || e.key === "+") zoomAt(1.2);
+      else if (e.key === "-") zoomAt(1 / 1.2);
+      else if (e.key === "0") fit();
+      else return;
+      e.preventDefault();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [zoomAt, fit]);
 
   return (
     <div
-      ref={scroller}
+      ref={outer}
       className={cn(
-        "relative h-full overflow-auto bg-surface-sunken",
+        "relative h-full touch-none overflow-hidden bg-surface-sunken select-none",
+        panning ? "cursor-grabbing" : "cursor-grab",
         over && "shadow-[inset_0_0_0_2px_var(--primary)]",
       )}
+      style={{
+        backgroundImage: "radial-gradient(var(--border) 1px, transparent 1px)",
+        backgroundSize: `${20 * view.scale}px ${20 * view.scale}px`,
+        backgroundPosition: `${view.x}px ${view.y}px`,
+      }}
+      // Drag the background (or use the middle button anywhere) to move around.
+      onPointerDown={(e) => {
+        const onCard = (e.target as Element).closest("[data-card], button");
+        if (!(e.button === 1 || (e.button === 0 && !onCard))) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        pan.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y };
+        setPanning(true);
+      }}
+      onPointerMove={(e) => {
+        const p = pan.current;
+        if (p) setView((v) => ({ ...v, x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }));
+      }}
+      onPointerUp={() => {
+        pan.current = null;
+        setPanning(false);
+      }}
+      onPointerCancel={() => {
+        pan.current = null;
+        setPanning(false);
+      }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(TABLE_MIME)) return;
         e.preventDefault();
@@ -91,24 +198,17 @@ export function Canvas({
         try {
           const { schema, name } = JSON.parse(raw) as { schema: string; name: string };
           const p = point(e.clientX, e.clientY);
-          onAddTable(schema, name, Math.max(8, p.x - CARD_W / 2), Math.max(8, p.y - HEAD_H / 2));
+          onAddTable(schema, name, Math.round(p.x - CARD_W / 2), Math.round(p.y - HEAD_H / 2));
         } catch {
           // Not one of our drags.
         }
       }}
     >
       <div
-        className="relative"
-        style={{
-          width,
-          height,
-          minWidth: "100%",
-          minHeight: "100%",
-          backgroundImage: "radial-gradient(var(--border) 1px, transparent 1px)",
-          backgroundSize: "20px 20px",
-        }}
+        className="absolute top-0 left-0"
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, transformOrigin: "0 0" }}
       >
-        <svg className="pointer-events-none absolute inset-0 size-full" aria-hidden>
+        <svg className="pointer-events-none absolute top-0 left-0 overflow-visible" width={1} height={1} aria-hidden>
           {model.joins.map((j) => {
             const line = joinLine(j, model.tables);
             if (!line) return null;
@@ -180,6 +280,7 @@ export function Canvas({
                 ),
               )
             }
+            scale={view.scale}
             dragging={dragging}
             onDragColumn={setDragging}
             onMove={(x, y) => onMoveTable(t.id, x, y)}
@@ -188,18 +289,74 @@ export function Canvas({
             onConnect={onConnect}
           />
         ))}
+      </div>
 
-        {model.tables.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center">
-            <p className="text-[15px] font-semibold">Drag a table here to start</p>
-            <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-              Add more tables and they are joined automatically where they are linked. Tick the columns you want, then
-              add filters on the right.
-            </p>
-          </div>
-        )}
+      {model.tables.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center">
+          <p className="text-[15px] font-semibold">Drag a table here to start</p>
+          <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+            Add more tables and they are joined automatically where they are linked. Tick the columns you want, then add
+            filters on the right.
+          </p>
+        </div>
+      )}
+
+      <div className="absolute right-3 bottom-3 flex cursor-default items-center border border-border-strong bg-surface text-xs shadow-[0_4px_14px_-6px_rgb(0_0_0/0.4)]">
+        <ZoomButton
+          label="Zoom out"
+          shortcut="Ctrl −"
+          onClick={() => zoomAt(1 / 1.2)}
+          disabled={view.scale <= MIN_ZOOM}
+        >
+          <Minus />
+        </ZoomButton>
+        <Tooltip content="Back to 100%">
+          <button
+            type="button"
+            aria-label="Zoom level; click for 100%"
+            onClick={() => zoomAt(1 / view.scale)}
+            className="tabular h-7 w-12 border-x border-border text-center font-mono text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-[inset_0_0_0_1px_var(--primary)]"
+          >
+            {Math.round(view.scale * 100)}%
+          </button>
+        </Tooltip>
+        <ZoomButton label="Zoom in" shortcut="Ctrl +" onClick={() => zoomAt(1.2)} disabled={view.scale >= MAX_ZOOM}>
+          <Plus />
+        </ZoomButton>
+        <span className="h-7 w-px bg-border" />
+        <ZoomButton label="Fit all tables" shortcut="Ctrl 0" onClick={fit}>
+          <Maximize />
+        </ZoomButton>
       </div>
     </div>
+  );
+}
+
+function ZoomButton({
+  label,
+  shortcut,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  shortcut: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tooltip content={label} shortcut={shortcut}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+        className="flex size-7 items-center justify-center text-muted-foreground outline-none hover:bg-surface-2 hover:text-foreground focus-visible:shadow-[inset_0_0_0_1px_var(--primary)] disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-3.5"
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -229,6 +386,7 @@ function TableCard({
   problem,
   shown,
   joined,
+  scale,
   dragging,
   onDragColumn,
   onMove,
@@ -244,6 +402,8 @@ function TableCard({
   problem: boolean;
   shown: Set<string>;
   joined: Set<string>;
+  /** The canvas zoom, so dragging follows the pointer. */
+  scale: number;
   dragging: { table: string; column: string } | null;
   onDragColumn: (c: { table: string; column: string } | null) => void;
   onMove: (x: number, y: number) => void;
@@ -257,9 +417,10 @@ function TableCard({
 
   return (
     <div
+      data-card
       style={{ left: table.x, top: table.y, width: CARD_W }}
       className={cn(
-        "absolute border bg-surface shadow-[0_4px_14px_-6px_rgb(0_0_0/0.4)]",
+        "absolute cursor-default border bg-surface shadow-[0_4px_14px_-6px_rgb(0_0_0/0.4)]",
         problem ? "border-danger" : "border-border-strong",
       )}
     >
@@ -269,11 +430,11 @@ function TableCard({
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          grab.current = { dx: e.clientX - table.x, dy: e.clientY - table.y };
+          grab.current = { dx: e.clientX / scale - table.x, dy: e.clientY / scale - table.y };
         }}
         onPointerMove={(e) => {
           const g = grab.current;
-          if (g) onMove(Math.max(0, Math.round(e.clientX - g.dx)), Math.max(0, Math.round(e.clientY - g.dy)));
+          if (g) onMove(Math.round(e.clientX / scale - g.dx), Math.round(e.clientY / scale - g.dy));
         }}
         onPointerUp={() => (grab.current = null)}
         onPointerCancel={() => (grab.current = null)}
@@ -294,7 +455,7 @@ function TableCard({
         </button>
       </div>
 
-      <div className="max-h-[264px] overflow-y-auto py-1">
+      <div data-card-scroll className="max-h-[264px] overflow-y-auto py-1">
         {!detail && !failed && (
           <p className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> Loading columns
