@@ -181,7 +181,12 @@ function renderBuilder() {
           <div class="pf" data-pf hidden>
             <div class="row2"><b class="box on"></b><span class="sel">orders.order_date</span></div>
             <span class="sel ind">is between</span>
-            <span class="inp ind" data-fv><span class="val"></span></span>
+            <div class="range ind">
+              <span class="inp date" data-from><i class="cal-ico"></i><span class="val muted">From</span></span>
+              <span class="dash">–</span>
+              <span class="inp date" data-to><i class="cal-ico"></i><span class="val muted">To</span></span>
+            </div>
+            ${calendar()}
           </div>
           <span class="add" data-addf>+ Add filter</span>
         </div>
@@ -237,7 +242,7 @@ async function playBuilder(f) {
   $("[data-note]").classList.add("on");
   await wait(900);
 
-  chapter(2, 4600);
+  chapter(2, 6400);
   await click($('[data-tab="filters"]'));
   $('[data-tab="columns"]').classList.remove("on");
   $('[data-tab="filters"]').classList.add("on");
@@ -248,11 +253,30 @@ async function playBuilder(f) {
   $("[data-fempty]").hidden = true;
   f.show($("[data-pf]"));
   await wait(400);
-  await click($("[data-fv]"));
-  $("[data-fv]").classList.add("hit");
-  await type($("[data-fv] .val"), "01 Mar 2026 – 31 Mar 2026", 34);
-  $("[data-fv]").classList.remove("hit");
-  await wait(500);
+
+  // Pick the date range from the calendar popover.
+  const cal = $("[data-cal]");
+  const pick = async (field, day, text, between = false) => {
+    await click(field);
+    field.classList.add("hit");
+    cal.style.top = `${field.offsetTop + field.offsetHeight + 4}px`;
+    cal.classList.add("on");
+    await wait(550);
+    const cell = $(`[data-cal] [data-d="${day}"]`);
+    await click(cell);
+    cell.classList.add("sel");
+    if (between) for (let d = 2; d < day; d++) $(`[data-cal] [data-d="${d}"]`).classList.add("in");
+    await wait(between ? 650 : 300);
+    cal.classList.remove("on");
+    field.classList.remove("hit");
+    const val = field.querySelector(".val");
+    val.textContent = text;
+    val.classList.remove("muted");
+    await wait(350);
+  };
+  await pick($("[data-from]"), 1, "01 Mar 2026");
+  await pick($("[data-to]"), 31, "31 Mar 2026", true);
+  await wait(300);
 
   chapter(3, 2800);
   await run();

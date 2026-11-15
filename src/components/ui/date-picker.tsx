@@ -322,7 +322,6 @@ function Calendar({
                   )}
                 >
                   {c.d}
-                  {isToday && !isSelected && <span className="absolute bottom-1 size-1 bg-primary" />}
                 </button>
               );
             })}
