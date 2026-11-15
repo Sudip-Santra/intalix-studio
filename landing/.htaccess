@@ -4,6 +4,13 @@ Options -Indexes
 DirectoryIndex index.html
 DirectorySlash On
 
+# Character encoding and MIME types
+AddDefaultCharset UTF-8
+AddType text/plain;charset=UTF-8 .txt
+AddType text/markdown;charset=UTF-8 .md
+AddType image/svg+xml .svg
+AddType font/woff2 .woff2
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
@@ -21,4 +28,36 @@ DirectorySlash On
 
   # The legal pages' earlier addresses: /terms.html -> /terms/ (and the same for the others).
   RewriteRule ^(terms|privacy|disclaimer)\.html$ /$1/ [L,R=301]
+</IfModule>
+
+# Security and AEO Headers
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # Allow AI agents, LLM tools, and search engines to fetch llms.txt across origins
+  <FilesMatch "^(llms|llms-full)\.txt$">
+    Header set Access-Control-Allow-Origin "*"
+    Header set Content-Type "text/plain; charset=utf-8"
+  </FilesMatch>
+</IfModule>
+
+# Gzip / Deflate compression for faster loading (SEO speed factor)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json application/ld+json text/markdown image/svg+xml
+</IfModule>
+
+# Browser caching for static assets
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 1 month"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType text/plain "access plus 1 hour"
+  ExpiresByType application/ld+json "access plus 0 seconds"
+  ExpiresByType text/css "access plus 1 week"
+  ExpiresByType application/javascript "access plus 1 week"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>

@@ -1,0 +1,39 @@
+# Intalix Studio
+
+> Intalix Studio is a local-first Windows desktop application that transforms PostgreSQL queries into polished, professional PDF, Excel (XLSX), and CSV reports without cloud dependencies, telemetry, or database credentials leaving your computer.
+
+Intalix Studio combines a visual no-code Query Builder (with automatic foreign-key joins), a developer-grade SQL Editor (with PostgreSQL autocomplete and filter variables), a live report preview engine, and one-click export to PDF and Excel in a fast desktop app built with Rust, Tauri 2, and React. All queries execute inside strict read-only transactions, passwords stay secured in Windows Credential Manager, and data never leaves the local machine.
+
+## Key Capabilities
+
+- **No-Code Query Builder**: Drag and drop tables onto an interactive canvas. Tables are joined automatically using database foreign keys. Select columns, apply aggregates (Sum, Count, Average, Min, Max), filter with typed operators (date range, comparisons, text match), and sort rows.
+- **SQL Editor with Filter Variables**: Syntax-highlighted SQL editor with live schema hints and PostgreSQL autocomplete. Define parameter variables like `{{period}}` or `{{region}}` so report consumers can adjust dates and values without writing SQL.
+- **One-Click Business Reports**: Built-in professional templates (Corporate, Modern, Ledger, Minimal) supporting company branding, custom accent colors, portrait/landscape orientation, and Indian & international numbering formats (₹ Lakhs/Crores and standard Western notation).
+- **High-Performance Export**: Native export engine capable of generating up to 25,000-row PDF documents and up to 1,000,000-row Excel spreadsheets directly on your machine.
+- **Read-Only Safety by Default**: Enforces read-only database transactions. Query parser rejects data modification statements (INSERT, UPDATE, DELETE, ALTER, DROP, TRUNCATE) to safeguard production databases.
+- **Local-First Privacy & Zero Telemetry**: Desktop application with no mandatory cloud account, no cloud hosting required, and no telemetry tracking your database contents. Passwords are saved exclusively in Windows Credential Manager (DPAPI-backed).
+
+## Technical Specifications
+
+- **Platform**: Windows 10 (64-bit), Windows 11 (64-bit).
+- **Supported Databases**: PostgreSQL 12, 13, 14, 15, 16, 17+ (AWS RDS, Aurora, Google Cloud SQL, Azure Database for PostgreSQL, Supabase, Neon, self-hosted, and local PostgreSQL instances).
+- **Connection Security**: Direct TCP connections with TLS/SSL support (require, prefer, disable). Credentials managed via Windows Credential Manager.
+- **Output Formats**: PDF (vector typography, table auto-layout, page budgets, repeat headers), XLSX (native Excel XML with formatted numbers and dates), CSV.
+- **Architecture**: Lightweight Windows desktop client (Rust + Tauri 2 core backend, React + TypeScript frontend).
+
+## Documentation Links
+
+- [Intalix Studio Website](https://studio.intalix.in/): Homepage, product overview, and interactive UI demos.
+- [Full LLM Context & Specification](https://studio.intalix.in/llms-full.txt): Comprehensive deep-dive documentation for AI models, agents, and search engines.
+- [Query Builder Overview](https://studio.intalix.in/#builder): Visual canvas, automated foreign-key joins, and date filtering.
+- [SQL Editor Overview](https://studio.intalix.in/#sql): Parameterized `{{variables}}`, autocomplete, and query validation.
+- [Report Templates & Export](https://studio.intalix.in/#reports): Templates, orientation, typography, and export formats.
+- [Security & Architecture](https://studio.intalix.in/#security): Read-only transaction enforcement and Windows Credential Manager.
+- [Frequently Asked Questions](https://studio.intalix.in/#faq): Answers to common technical and operational questions.
+- [Privacy Policy](https://studio.intalix.in/privacy/): Information security, credential handling, and local storage guarantees.
+- [Terms and Conditions](https://studio.intalix.in/terms/): Application licensing and acceptable use terms.
+- [Disclaimer](https://studio.intalix.in/disclaimer/): Operational boundaries and read-only safeguards.
+
+## Optional Resources
+
+- [Full Reference (`llms-full.txt`)](https://studio.intalix.in/llms-full.txt): Complete product guide, architecture, query safety rules, and technical comparison.

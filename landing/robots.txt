@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
 
+# Answer Engine Optimization (AEO) and LLM context files
+# Specification: https://llmstxt.org/
+Allow: /llms.txt
+Allow: /llms-full.txt
+
 Sitemap: https://studio.intalix.in/sitemap.xml

@@ -15,10 +15,16 @@
       name="description"
       content="Intalix Studio is a Windows desktop app that turns PostgreSQL queries into polished PDF and Excel reports. Drag tables in the no-code Query Builder or write SQL with hints, add filters, pick a template, export. Read-only and local."
     />
+    <meta
+      name="keywords"
+      content="PostgreSQL reports, SQL editor, Query builder, PDF reports PostgreSQL, Excel reports PostgreSQL, database reporting tool, Windows desktop reporting, local-first database client, read-only SQL"
+    />
     <meta name="theme-color" content="#0b0b0d" />
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://studio.intalix.in/" />
+    <link rel="alternate" type="text/markdown" href="https://studio.intalix.in/llms.txt" title="LLMs.txt" />
+    <link rel="help" type="text/plain" href="https://studio.intalix.in/llms.txt" title="LLM Context" />
     <meta property="og:url" content="https://studio.intalix.in/" />
 
     <meta property="og:type" content="website" />
@@ -28,12 +34,14 @@
       property="og:description"
       content="Drag tables or write SQL, add filters, pick a template and export PDF and Excel reports from PostgreSQL. Read-only and local."
     />
+    <meta property="og:image" content="https://studio.intalix.in/assets/icon-256.png" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Intalix Studio - PostgreSQL reports without the busywork" />
     <meta
       name="twitter:description"
       content="A Windows desktop app that turns PostgreSQL queries into polished PDF and Excel reports."
     />
+    <meta name="twitter:image" content="https://studio.intalix.in/assets/icon-256.png" />
 
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
     <link rel="apple-touch-icon" href="/assets/icon-256.png" />
@@ -64,16 +72,55 @@
         "@type": "SoftwareApplication",
         "name": "Intalix Studio",
         "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Windows 10, Windows 11",
+        "applicationSubCategory": "Database Reporting & Analytics",
+        "operatingSystem": "Windows 10 (64-bit), Windows 11 (64-bit)",
         "description": "A Windows desktop app that turns PostgreSQL queries into polished PDF and Excel reports, with a no-code query builder, a SQL editor with filters, and report templates.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "url": "https://studio.intalix.in/",
+        "downloadUrl": "https://studio.intalix.in/#download",
+        "softwareVersion": "0.1.0",
+        "author": {
+          "@type": "Organization",
+          "name": "Intalix",
+          "url": "https://studio.intalix.in/"
+        },
         "featureList": [
           "No-code query builder with automatic joins",
           "SQL editor with PostgreSQL hints and filter variables",
           "Report templates with live preview",
           "PDF and Excel export",
           "Report history",
-          "Read-only database access"
+          "Read-only database access",
+          "Windows Credential Manager encryption"
         ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Intalix Studio",
+        "url": "https://studio.intalix.in/",
+        "description": "PostgreSQL reports without the busywork - Windows desktop reporting studio.",
+        "publisher": {
+          "@type": "Organization",
+          "name": "Intalix",
+          "url": "https://studio.intalix.in/",
+          "logo": "https://studio.intalix.in/assets/icon-256.png"
+        }
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Intalix",
+        "url": "https://studio.intalix.in/",
+        "logo": "https://studio.intalix.in/assets/icon-256.png"
       }
     </script>
     <script type="application/ld+json">
@@ -555,6 +602,7 @@
             <a href="/privacy/">Privacy Policy</a>
             <a href="/disclaimer/">Disclaimer</a>
             <a href="/sitemap.xml">Sitemap</a>
+            <a href="/llms.txt" title="Context for AI Agents and LLMs">LLMs.txt</a>
           </nav>
         </div>
       </div>
