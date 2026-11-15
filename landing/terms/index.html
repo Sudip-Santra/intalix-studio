@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terms and Conditions - Intalix Studio</title>
+    <meta
+      name="description"
+      content="The terms for downloading and using Intalix Studio, the Windows desktop app for PostgreSQL reports, and this website."
+    />
+    <meta name="theme-color" content="#0b0b0d" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://studio.intalix.in/terms/" />
+    <meta property="og:url" content="https://studio.intalix.in/terms/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Intalix Studio" />
+    <meta property="og:title" content="Terms and Conditions - Intalix Studio" />
+    <meta
+      property="og:description"
+      content="The terms for downloading and using Intalix Studio, the Windows desktop app for PostgreSQL reports, and this website."
+    />
+
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-256.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <script>
+      document.documentElement.classList.add("js");
+      // /index.html → /, /terms/index.html → /terms/ (the server's .htaccess does this too).
+      if (/\/index\.html$/i.test(location.pathname)) {
+        history.replaceState(
+          null,
+          "",
+          location.pathname.replace(/index\.html$/i, "") + location.search + location.hash,
+        );
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "Terms and Conditions",
+        "description": "The terms for downloading and using Intalix Studio, the Windows desktop app for PostgreSQL reports, and this website.",
+        "dateModified": "2026-11-15",
+        "isPartOf": { "@type": "WebSite", "name": "Intalix Studio" }
+      }
+    </script>
+  </head>
+
+  <body class="legal-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav is-stuck" id="nav">
+      <div class="nav__inner container">
+        <a class="brand" href="/" aria-label="Intalix Studio home">
+          <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" fill="var(--accent)" />
+            <rect x="6" y="12" width="3" height="6" fill="#160900" />
+            <rect x="10.5" y="8" width="3" height="10" fill="#160900" />
+            <rect x="15" y="5" width="3" height="13" fill="#160900" />
+          </svg>
+          <span>Intalix Studio</span>
+        </a>
+        <nav class="nav__links" id="nav-links" aria-label="Main">
+          <a href="/#builder">Query Builder</a>
+          <a href="/#sql">SQL Editor</a>
+          <a href="/#reports">Reports</a>
+          <a href="/#security">Security</a>
+          <a href="/#faq">FAQ</a>
+        </nav>
+        <div class="nav__actions">
+          <a class="btn btn--primary" href="/#download" data-download>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
+            Download
+          </a>
+          <button class="nav__toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links">
+            <span class="sr-only">Menu</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="legal-hero">
+        <div class="hero__grid" aria-hidden="true"></div>
+        <div class="legal-hero__inner container">
+          <nav class="crumbs reveal" aria-label="Breadcrumb">
+            <a href="/">Home</a><span aria-hidden="true">/</span><span>Legal</span>
+          </nav>
+          <h1 class="reveal">Terms and Conditions</h1>
+          <p class="lead reveal">
+            The terms that apply when you download or use Intalix Studio and this website. Please read them before you
+            install the app.
+          </p>
+          <p class="legal-hero__date reveal">Last updated: <time datetime="2026-11-15">15 November 2026</time></p>
+        </div>
+      </section>
+
+      <div class="legal container">
+        <aside class="legal__side">
+          <nav aria-label="On this page">
+            <h2>On this page</h2>
+            <ol class="legal__toc">
+              <li><a href="#acceptance">Acceptance of these terms</a></li>
+              <li><a href="#licence">Your licence to use the App</a></li>
+              <li><a href="#acceptable-use">Acceptable use</a></li>
+              <li><a href="#your-data">Your databases and your data</a></li>
+              <li><a href="#third-party">Third-party software and services</a></li>
+              <li><a href="#updates">Updates and changes to the App</a></li>
+              <li><a href="#ip">Intellectual property</a></li>
+              <li><a href="#warranty">No warranty</a></li>
+              <li><a href="#liability">Limitation of liability</a></li>
+              <li><a href="#termination">Ending your use</a></li>
+              <li><a href="#changes">Changes to these terms</a></li>
+              <li><a href="#law">Governing law</a></li>
+              <li><a href="#contact">Contact</a></li>
+            </ol>
+          </nav>
+          <nav aria-label="Legal pages">
+            <h2>Legal</h2>
+            <ul class="legal__pages">
+              <li><a href="/terms/" aria-current="page" class="is-current">Terms and Conditions</a></li>
+              <li><a href="/privacy/">Privacy Policy</a></li>
+              <li><a href="/disclaimer/">Disclaimer</a></li>
+            </ul>
+          </nav>
+        </aside>
+
+        <article class="prose">
+          <aside class="legal__summary" aria-label="In short">
+            <h2>In short</h2>
+            <ul>
+              <li>You may install and use Intalix Studio to work with databases you are allowed to access.</li>
+              <li>
+                The app only reads data, but you are responsible for the databases you connect to and the reports you
+                share.
+              </li>
+              <li>The app is provided as it is, without warranties, to the extent the law allows.</li>
+            </ul>
+          </aside>
+
+          <section id="acceptance">
+            <h2>Acceptance of these terms</h2>
+            <p>
+              These Terms and Conditions (the “Terms”) apply to the Intalix Studio desktop application (the “App”) and
+              to this website (the “Site”). By downloading, installing or using the App, or by using the Site, you agree
+              to these Terms. If you do not agree, do not download or use the App.
+            </p>
+            <p>
+              If you use the App on behalf of an organisation, you confirm that you are allowed to accept these Terms
+              for it.
+            </p>
+          </section>
+
+          <section id="licence">
+            <h2>Your licence to use the App</h2>
+            <p>
+              We grant you a personal, non-exclusive, non-transferable and revocable licence to install and use the App
+              on computers you own or control, for your own or your organisation’s internal purposes.
+            </p>
+            <p>
+              If a particular release of the App is published with its own licence (for example, an open-source licence
+              in its source repository), that licence governs your use of that release and takes priority over this
+              section.
+            </p>
+          </section>
+
+          <section id="acceptable-use">
+            <h2>Acceptable use</h2>
+            <p>When you use the App, you agree that you will:</p>
+            <ul>
+              <li>connect only to databases you are authorised to access, using credentials you are allowed to use;</li>
+              <li>
+                comply with the laws, contracts and internal policies that apply to the data you query and to the
+                reports you produce and share;
+              </li>
+              <li>not use the App to access, copy or disclose data without permission;</li>
+              <li>not attempt to interfere with, or circumvent, the App’s safeguards.</li>
+            </ul>
+          </section>
+
+          <section id="your-data">
+            <h2>Your databases and your data</h2>
+            <p>
+              The App connects directly from your computer to the PostgreSQL databases you choose. Your data is not sent
+              to us. Connection details, saved queries, templates and report history are stored on your computer, and
+              passwords you choose to save are kept in Windows Credential Manager. See the
+              <a href="/privacy/">Privacy Policy</a> for details.
+            </p>
+            <p>
+              The App runs every query in a read-only transaction and accepts only single read statements. These
+              safeguards reduce risk but do not replace good practice: we recommend connecting with a database user that
+              has read-only permissions, and keeping your own backups.
+            </p>
+            <p>
+              You are responsible for the queries you run, the filters you apply, and for checking reports before you
+              rely on them or share them.
+            </p>
+          </section>
+
+          <section id="third-party">
+            <h2>Third-party software and services</h2>
+            <p>
+              The App works with software and services provided by others, such as PostgreSQL, Microsoft Windows and the
+              programs you use to open PDF and Excel files. Downloads may be provided through GitHub. Their own terms
+              apply to your use of them, and we are not responsible for them.
+            </p>
+          </section>
+
+          <section id="updates">
+            <h2>Updates and changes to the App</h2>
+            <p>
+              We may release new versions of the App and may change, add or remove features. We are not obliged to
+              provide updates, support or maintenance, or to keep any feature available.
+            </p>
+          </section>
+
+          <section id="ip">
+            <h2>Intellectual property</h2>
+            <p>
+              The App, the Site and their content, including the Intalix Studio name and logo, are owned by us or our
+              licensors and are protected by intellectual property laws. These Terms do not give you any rights in them
+              other than the licence described above. Reports you create from your own data belong to you.
+            </p>
+          </section>
+
+          <section id="warranty">
+            <h2>No warranty</h2>
+            <p>
+              To the fullest extent permitted by law, the App and the Site are provided “as is” and “as available”,
+              without warranties of any kind, whether express or implied, including warranties of merchantability,
+              fitness for a particular purpose, accuracy and non-infringement. We do not warrant that the App will be
+              error-free or uninterrupted, or that reports will be free of errors.
+            </p>
+          </section>
+
+          <section id="liability">
+            <h2>Limitation of liability</h2>
+            <p>
+              To the fullest extent permitted by law, we will not be liable for any indirect, incidental, special,
+              consequential or punitive damages, or for any loss of data, profits, revenue or business, arising from or
+              related to your use of, or inability to use, the App or the Site, even if we were told such damages were
+              possible.
+            </p>
+            <p>Nothing in these Terms limits liability that cannot be limited under the law that applies to you.</p>
+          </section>
+
+          <section id="termination">
+            <h2>Ending your use</h2>
+            <p>
+              You may stop using the App at any time by uninstalling it. Your licence ends automatically if you breach
+              these Terms. Sections that by their nature should continue, such as those on warranties and liability,
+              continue after your licence ends.
+            </p>
+          </section>
+
+          <section id="changes">
+            <h2>Changes to these terms</h2>
+            <p>
+              We may update these Terms from time to time. The date at the top of this page shows when they were last
+              changed. If you keep using the App or the Site after a change, you accept the updated Terms.
+            </p>
+          </section>
+
+          <section id="law">
+            <h2>Governing law</h2>
+            <p>
+              These Terms are governed by the laws of India. Any disputes will be handled by the courts of India, unless
+              the law that applies to you requires otherwise.
+            </p>
+          </section>
+
+          <section id="contact">
+            <h2>Contact</h2>
+            <p>
+              Questions about these Terms can be sent to
+              <a href="mailto:work.sudip16@gmail.com">work.sudip16@gmail.com</a>.
+            </p>
+          </section>
+        </article>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer__inner container">
+        <a class="brand" href="/#top" aria-label="Intalix Studio home">
+          <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" fill="var(--accent)" />
+            <rect x="6" y="12" width="3" height="6" fill="#160900" />
+            <rect x="10.5" y="8" width="3" height="10" fill="#160900" />
+            <rect x="15" y="5" width="3" height="13" fill="#160900" />
+          </svg>
+          <span>Intalix Studio</span>
+        </a>
+        <nav class="footer__links" aria-label="Footer">
+          <a href="/#builder">Query Builder</a>
+          <a href="/#sql">SQL Editor</a>
+          <a href="/#reports">Reports</a>
+          <a href="/#security">Security</a>
+          <a href="/#faq">FAQ</a>
+          <a href="/#download" data-download>Download</a>
+        </nav>
+        <div class="footer__bottom">
+          <p class="footer__copy">© <span id="year">2026</span> Intalix Studio</p>
+          <nav class="footer__legal" aria-label="Legal">
+            <a href="/terms/">Terms and Conditions</a>
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/disclaimer/">Disclaimer</a>
+            <a href="/sitemap.xml">Sitemap</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/script.js" defer></script>
+  </body>
+</html>

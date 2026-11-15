@@ -1695,6 +1695,75 @@ this section wins.
     is unchanged (e.g. new filter values); SQL edited by hand drops the
     design and it becomes a plain SQL query.
 
+### 24.3.6 Landing page (2026-11-15)
+
+-   `landing/`: a static marketing page in plain HTML, CSS and JS (no
+    build step, no framework): `index.html`, `styles.css`, `script.js`,
+    `assets/` (favicon and icon from `src-tauri/icons`), `robots.txt`.
+    Not part of the app build.
+-   Look: the app's dark theme and orange accent, Inter and JetBrains
+    Mono, sharp corners everywhere, hairline borders, thin 32 px buttons.
+-   Sections (2026-11-15, reworked): hero with the **Query Builder
+    film**; a two-row feature ticker; **SQL Editor** section with its own
+    film and three short points; Reports (an animated five-step flow from
+    PostgreSQL to PDF + Excel, floating PDF and Excel documents, counters);
+    security; FAQ (answers slide open and closed, one at a time); a final
+    call to action, centred with no box: the headline, Download and
+    "Watch the demo", facts (Windows 10 and 11, version 0.1.0,
+    read-only), over a still, soft orange glow on a faint grid. Less text, more motion; every
+    claim matches what the app does.
+-   **Product films** (`script.js`, class `Film`): scripted demos on a
+    miniature app screen built at 1080 × 640 and scaled to fit. A cursor
+    moves, drags and clicks; a chapter bar under each film fills like a
+    video's progress. Builder: drag orders and customers onto the canvas
+    (auto join), tick region and total_amount, set Sum, add Row count,
+    add a date-range filter, Run, Report (switch to the Modern template),
+    Generate, files ready. SQL: type the query with syntax colours, a
+    column suggestion list, the `{{period}}` filter card appearing and
+    "Valid · 3 columns"; pick the range in the app's calendar (From → 1,
+    To → 31, range highlighted), Run, Report in landscape, Generate. The
+    finished dialog closes about a second after the files appear and the
+    film restarts shortly after. The hero film shows with the hero on page load. Films start
+    once at least half of them is on screen (or they fill most of a short
+    screen), stop when scrolled fully away or when the tab is hidden, loop, and have a Replay button. With "reduce
+    motion" they show their finished state.
+-   Motion elsewhere: scroll reveals, light beams in the hero, shimmering
+    headline accent, ticker, flow nodes lighting up in turn with a light
+    travelling along the connectors, floating documents, count-up numbers.
+-   SEO: title and description, Open Graph and Twitter tags,
+    `SoftwareApplication` and `FAQPage` structured data, one h1 and an
+    ordered heading outline, real text (illustrations are labelled
+    images), skip link.
+-   **Legal pages (2026-11-15):** `terms/`, `privacy/` and
+    `disclaimer/` (each an `index.html`) share one layout (same header and footer, a heading
+    band with breadcrumb and "Last updated", a sticky "On this page" list
+    that marks the section being read plus links between the three pages,
+    an "In short" box on Terms and Privacy). The text matches what the app
+    does (local storage, Credential Manager, no telemetry; the site has no
+    cookies or analytics, fonts come from Google Fonts). Contact:
+    work.sudip16@gmail.com; governing law: India. Have the texts reviewed
+    before publishing.
+-   **Footer:** the bottom line has © on the left and Terms and
+    Conditions · Privacy Policy · Disclaimer · Sitemap on the right, on
+    every page.
+-   **Sitemap:** `sitemap.xml` (home 1.0 monthly, legal pages 0.3 yearly,
+    lastmod 2026-11-15) and a `Sitemap:` line in `robots.txt`.
+-   **Domain:** https://studio.intalix.in, used in the sitemap,
+    `robots.txt`, and each page's canonical link and `og:url`.
+-   **Addresses and hosting:** `landing/` is the web root. Pages are at
+    `/`, `/terms/`, `/privacy/`, `/disclaimer/`; every link and asset path
+    is root-based (`/styles.css`). `landing/.htaccess` (Apache) forces
+    HTTPS, redirects any address naming `index.html` to its folder
+    (`/index.html` → `/`, `/terms/index.html` → `/terms/`) and the old
+    `/terms.html`-style addresses to the folders, and turns off folder
+    listings. Locally, `.vscode/settings.json` makes Live Preview (port
+    3000) and Live Server serve `landing/` as the root; `.htaccess` only
+    applies on an Apache host.
+-   **Download link:** `DOWNLOAD_URL` at the top of `script.js`. While it
+    is empty, Download buttons scroll to the download section and say the
+    download is coming. Still to add: a social preview image
+    (`og:image`).
+
 ### 24.4 Notes for the backend
 
 -   Query results use a typed cell model (`Cell` in

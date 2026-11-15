@@ -1,0 +1,24 @@
+# Intalix Studio website (Apache). Upload the contents of landing/ as the web root.
+
+Options -Indexes
+DirectoryIndex index.html
+DirectorySlash On
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Always use HTTPS (also behind a proxy that terminates TLS).
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Addresses that name index.html go to the folder itself:
+  #   /index.html -> /      /terms/index.html -> /terms/
+  # Only when asked for directly, so serving / internally doesn't loop.
+  RewriteCond %{THE_REQUEST} \s/+(.*?/)?index\.html[\s?] [NC]
+  RewriteRule ^ /%1 [L,R=301]
+
+  # The legal pages' earlier addresses: /terms.html -> /terms/ (and the same for the others).
+  RewriteRule ^(terms|privacy|disclaimer)\.html$ /$1/ [L,R=301]
+</IfModule>

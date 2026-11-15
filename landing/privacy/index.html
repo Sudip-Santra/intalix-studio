@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy - Intalix Studio</title>
+    <meta
+      name="description"
+      content="How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager, and the site uses no cookies or tracking."
+    />
+    <meta name="theme-color" content="#0b0b0d" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://studio.intalix.in/privacy/" />
+    <meta property="og:url" content="https://studio.intalix.in/privacy/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Intalix Studio" />
+    <meta property="og:title" content="Privacy Policy - Intalix Studio" />
+    <meta
+      property="og:description"
+      content="How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager, and the site uses no cookies or tracking."
+    />
+
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-256.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <script>
+      document.documentElement.classList.add("js");
+      // /index.html → /, /terms/index.html → /terms/ (the server's .htaccess does this too).
+      if (/\/index\.html$/i.test(location.pathname)) {
+        history.replaceState(
+          null,
+          "",
+          location.pathname.replace(/index\.html$/i, "") + location.search + location.hash,
+        );
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "Privacy Policy",
+        "description": "How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager, and the site uses no cookies or tracking.",
+        "dateModified": "2026-11-15",
+        "isPartOf": { "@type": "WebSite", "name": "Intalix Studio" }
+      }
+    </script>
+  </head>
+
+  <body class="legal-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav is-stuck" id="nav">
+      <div class="nav__inner container">
+        <a class="brand" href="/" aria-label="Intalix Studio home">
+          <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" fill="var(--accent)" />
+            <rect x="6" y="12" width="3" height="6" fill="#160900" />
+            <rect x="10.5" y="8" width="3" height="10" fill="#160900" />
+            <rect x="15" y="5" width="3" height="13" fill="#160900" />
+          </svg>
+          <span>Intalix Studio</span>
+        </a>
+        <nav class="nav__links" id="nav-links" aria-label="Main">
+          <a href="/#builder">Query Builder</a>
+          <a href="/#sql">SQL Editor</a>
+          <a href="/#reports">Reports</a>
+          <a href="/#security">Security</a>
+          <a href="/#faq">FAQ</a>
+        </nav>
+        <div class="nav__actions">
+          <a class="btn btn--primary" href="/#download" data-download>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
+            Download
+          </a>
+          <button class="nav__toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links">
+            <span class="sr-only">Menu</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="legal-hero">
+        <div class="hero__grid" aria-hidden="true"></div>
+        <div class="legal-hero__inner container">
+          <nav class="crumbs reveal" aria-label="Breadcrumb">
+            <a href="/">Home</a><span aria-hidden="true">/</span><span>Legal</span>
+          </nav>
+          <h1 class="reveal">Privacy Policy</h1>
+          <p class="lead reveal">
+            How Intalix Studio and this website handle information. The short version: your data stays on your computer.
+          </p>
+          <p class="legal-hero__date reveal">Last updated: <time datetime="2026-11-15">15 November 2026</time></p>
+        </div>
+      </section>
+
+      <div class="legal container">
+        <aside class="legal__side">
+          <nav aria-label="On this page">
+            <h2>On this page</h2>
+            <ol class="legal__toc">
+              <li><a href="#scope">What this policy covers</a></li>
+              <li><a href="#app">The App: information stays on your computer</a></li>
+              <li><a href="#database">Data in your databases</a></li>
+              <li><a href="#site">This website</a></li>
+              <li><a href="#sharing">Sharing and selling</a></li>
+              <li><a href="#security">Security</a></li>
+              <li><a href="#rights">Your choices and rights</a></li>
+              <li><a href="#children">Children</a></li>
+              <li><a href="#changes">Changes to this policy</a></li>
+              <li><a href="#contact">Contact</a></li>
+            </ol>
+          </nav>
+          <nav aria-label="Legal pages">
+            <h2>Legal</h2>
+            <ul class="legal__pages">
+              <li><a href="/terms/">Terms and Conditions</a></li>
+              <li><a href="/privacy/" aria-current="page" class="is-current">Privacy Policy</a></li>
+              <li><a href="/disclaimer/">Disclaimer</a></li>
+            </ul>
+          </nav>
+        </aside>
+
+        <article class="prose">
+          <aside class="legal__summary" aria-label="In short">
+            <h2>In short</h2>
+            <ul>
+              <li>The App does not send your database data, queries or reports to us.</li>
+              <li>
+                Connection details, queries and report history are stored only on your computer; saved passwords stay in
+                Windows Credential Manager.
+              </li>
+              <li>
+                There is no account, no telemetry in the App, and no cookies, analytics or tracking on this website.
+              </li>
+            </ul>
+          </aside>
+
+          <section id="scope">
+            <h2>What this policy covers</h2>
+            <p>
+              This Privacy Policy explains how information is handled by the Intalix Studio desktop application (the
+              “App”) and by this website (the “Site”). “We” and “us” refer to the makers of Intalix Studio.
+            </p>
+          </section>
+
+          <section id="app">
+            <h2>The App: information stays on your computer</h2>
+            <p>
+              The App runs on your computer and connects directly to the PostgreSQL databases you choose. We do not
+              operate a server that your data passes through, and the App does not send us your data. The App stores the
+              following on your computer only:
+            </p>
+            <ul>
+              <li>
+                <strong>Connection details</strong> such as host, port, database name and user name, in the App’s local
+                data folder;
+              </li>
+              <li>
+                <strong>Passwords</strong>, only if you choose to save them, in Windows Credential Manager, the secure
+                store built into Windows. They are never written to a settings file;
+              </li>
+              <li>
+                <strong>Saved queries, Query Builder designs, report templates and report history</strong>, in the App’s
+                local data folder. Report history records the query, filters, template and where files were saved, not
+                the data in the reports;
+              </li>
+              <li><strong>Reports</strong> you generate, as PDF or Excel files saved wherever you choose.</li>
+            </ul>
+            <p>
+              The App does not create an account, does not collect usage statistics, and does not include analytics or
+              advertising. You can remove the App’s local data by uninstalling it and deleting its data folder, and
+              remove saved passwords from Windows Credential Manager.
+            </p>
+          </section>
+
+          <section id="database">
+            <h2>Data in your databases</h2>
+            <p>
+              Data you query is read from your database and shown on your screen or written into reports on your
+              computer. You and your organisation remain responsible for that data and for any personal information it
+              contains, including when you share reports with others.
+            </p>
+          </section>
+
+          <section id="site">
+            <h2>This website</h2>
+            <p>
+              The Site is a static website. It does not use cookies, analytics or tracking scripts, and it has no forms
+              that collect personal information.
+            </p>
+            <ul>
+              <li>
+                <strong>Fonts.</strong> The Site loads fonts from Google Fonts. To deliver them, Google receives your IP
+                address and basic browser information. See
+                <a href="https://policies.google.com/privacy" rel="noopener" target="_blank">Google’s Privacy Policy</a
+                >.
+              </li>
+              <li>
+                <strong>Hosting.</strong> Like most websites, the server that hosts the Site may keep standard technical
+                logs, such as IP addresses and the pages requested, to operate and secure the Site.
+              </li>
+              <li>
+                <strong>Downloads.</strong> If the App is downloaded through GitHub, GitHub’s
+                <a
+                  href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
+                  rel="noopener"
+                  target="_blank"
+                  >Privacy Statement</a
+                >
+                applies to that download.
+              </li>
+            </ul>
+          </section>
+
+          <section id="sharing">
+            <h2>Sharing and selling</h2>
+            <p>
+              We do not sell personal information, and we do not share it with others for advertising. Because the App
+              does not send us your data, we have no copy of it to share.
+            </p>
+          </section>
+
+          <section id="security">
+            <h2>Security</h2>
+            <p>
+              The App runs every query in a read-only transaction, keeps saved passwords in Windows Credential Manager,
+              and sends filter values to PostgreSQL separately from the query. Keeping your computer and database
+              accounts secure remains important; we recommend using a database user with read-only permissions.
+            </p>
+          </section>
+
+          <section id="rights">
+            <h2>Your choices and rights</h2>
+            <p>
+              You control the information the App stores, because it is on your computer. Depending on where you live,
+              you may have rights over personal information an organisation holds about you, such as access or deletion.
+              If you contact us, we will use your message only to reply. Contact us at
+              <a href="mailto:work.sudip16@gmail.com">work.sudip16@gmail.com</a>.
+            </p>
+          </section>
+
+          <section id="children">
+            <h2>Children</h2>
+            <p>The App and the Site are intended for professional use and are not directed at children.</p>
+          </section>
+
+          <section id="changes">
+            <h2>Changes to this policy</h2>
+            <p>
+              We may update this Privacy Policy, for example if the App or the Site changes. The date at the top of this
+              page shows when it was last changed.
+            </p>
+          </section>
+
+          <section id="contact">
+            <h2>Contact</h2>
+            <p>
+              Questions about privacy can be sent to <a href="mailto:work.sudip16@gmail.com">work.sudip16@gmail.com</a>.
+            </p>
+          </section>
+        </article>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer__inner container">
+        <a class="brand" href="/#top" aria-label="Intalix Studio home">
+          <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" fill="var(--accent)" />
+            <rect x="6" y="12" width="3" height="6" fill="#160900" />
+            <rect x="10.5" y="8" width="3" height="10" fill="#160900" />
+            <rect x="15" y="5" width="3" height="13" fill="#160900" />
+          </svg>
+          <span>Intalix Studio</span>
+        </a>
+        <nav class="footer__links" aria-label="Footer">
+          <a href="/#builder">Query Builder</a>
+          <a href="/#sql">SQL Editor</a>
+          <a href="/#reports">Reports</a>
+          <a href="/#security">Security</a>
+          <a href="/#faq">FAQ</a>
+          <a href="/#download" data-download>Download</a>
+        </nav>
+        <div class="footer__bottom">
+          <p class="footer__copy">© <span id="year">2026</span> Intalix Studio</p>
+          <nav class="footer__legal" aria-label="Legal">
+            <a href="/terms/">Terms and Conditions</a>
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/disclaimer/">Disclaimer</a>
+            <a href="/sitemap.xml">Sitemap</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/script.js" defer></script>
+  </body>
+</html>
