@@ -31,6 +31,9 @@ const COMMANDS: &[&str] = &[
     "report_generate",
     "report_open",
     "report_preview",
+    "reports_list",
+    "report_save_copy",
+    "report_delete",
 ];
 
 fn main() {

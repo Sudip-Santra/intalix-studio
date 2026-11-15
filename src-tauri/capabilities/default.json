@@ -36,6 +36,9 @@
     "allow-sql-column-values",
     "allow-report-generate",
     "allow-report-open",
-    "allow-report-preview"
+    "allow-report-preview",
+    "allow-reports-list",
+    "allow-report-save-copy",
+    "allow-report-delete"
   ]
 }

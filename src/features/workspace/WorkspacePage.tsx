@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { BarChart3, Database, FileCode2, History, LayoutTemplate, Lock, Plus, type LucideIcon } from "lucide-react";
+import { BarChart3, Database, FileCode2, LayoutTemplate, Lock, Plus, type LucideIcon } from "lucide-react";
 import {
   client,
   type CompletionCatalog,
@@ -22,9 +22,10 @@ import { hasUnsavedWork, initialTabsState, tabsReducer } from "./tabs-state";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace-context";
 import { SEPARATOR_CLASS } from "./styles";
 import { TemplatesPage } from "@/features/templates/TemplatesPage";
-import { SqlEditorPage } from "@/features/sql-editor/SqlEditorPage";
+import { SqlEditorPage, type OpenReportQuery } from "@/features/sql-editor/SqlEditorPage";
+import { ReportsPage } from "@/features/reports/ReportsPage";
 
-type Section = "explorer" | "sql" | "templates";
+type Section = "explorer" | "sql" | "templates" | "reports";
 
 type WorkspacePageProps = {
   profile: ConnectionProfile;
@@ -39,6 +40,9 @@ export function WorkspacePage({ profile, onSwitch, onManageConnections, onDiscon
   // The templates page mounts on first visit and then stays mounted, so drafts survive switching.
   const [templatesOpened, setTemplatesOpened] = useState(false);
   const [sqlOpened, setSqlOpened] = useState(false);
+  const [reportsOpened, setReportsOpened] = useState(false);
+  /** A report's query to open in the SQL Editor. */
+  const [openReportQuery, setOpenReportQuery] = useState<OpenReportQuery | null>(null);
   const [database, setDatabase] = useState<DatabaseInfo | null>(null);
   const [catalog, setCatalog] = useState<CompletionCatalog>();
   /** Tabs waiting for "discard unsaved work?" confirmation before closing. */
@@ -131,12 +135,30 @@ export function WorkspacePage({ profile, onSwitch, onManageConnections, onDiscon
             onSelect={(next) => {
               if (next === "templates") setTemplatesOpened(true);
               if (next === "sql") setSqlOpened(true);
+              if (next === "reports") setReportsOpened(true);
               setSection(next);
             }}
           />
           {sqlOpened && (
             <div hidden={section !== "sql"} className="min-w-0 flex-1">
-              <SqlEditorPage profile={profile} active={section === "sql"} />
+              <SqlEditorPage profile={profile} active={section === "sql"} openRequest={openReportQuery} />
+            </div>
+          )}
+          {reportsOpened && (
+            <div hidden={section !== "reports"} className="min-w-0 flex-1">
+              <ReportsPage
+                profile={profile}
+                active={section === "reports"}
+                onGoToEditor={() => {
+                  setSqlOpened(true);
+                  setSection("sql");
+                }}
+                onOpenInEditor={(run) => {
+                  setOpenReportQuery((r) => ({ nonce: (r?.nonce ?? 0) + 1, run }));
+                  setSqlOpened(true);
+                  setSection("sql");
+                }}
+              />
             </div>
           )}
           {templatesOpened && (
@@ -225,8 +247,7 @@ function IconRail({ section, onSelect }: { section: Section; onSelect: (section:
     { icon: Database, label: "Database Explorer", section: "explorer" },
     { icon: FileCode2, label: "SQL Editor", section: "sql" },
     { icon: LayoutTemplate, label: "Report Templates", section: "templates" },
-    { icon: BarChart3, label: "Reports (coming soon)" },
-    { icon: History, label: "Run History (coming soon)" },
+    { icon: BarChart3, label: "Reports", section: "reports" },
   ];
   return (
     <nav

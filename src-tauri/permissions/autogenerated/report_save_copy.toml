@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-report-save-copy"
+description = "Enables the report_save_copy command without any pre-configured scope."
+commands.allow = ["report_save_copy"]
+
+[[permission]]
+identifier = "deny-report-save-copy"
+description = "Denies the report_save_copy command without any pre-configured scope."
+commands.deny = ["report_save_copy"]

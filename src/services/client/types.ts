@@ -415,6 +415,13 @@ export interface ReportRequest {
   template: unknown;
   pdf: boolean;
   xlsx: boolean;
+  /** The saved query it comes from (for the Reports history). */
+  queryId?: string | null;
+  queryName?: string;
+  /** The template's name (for the Reports history). */
+  templateName?: string;
+  /** Folder the Save dialog starts in. */
+  folder?: string | null;
 }
 
 export interface GeneratedReportFile {
@@ -429,6 +436,8 @@ export type ReportOutcome =
   | {
       ok: true;
       files: GeneratedReportFile[];
+      /** The report's entry in Reports (null if it couldn't be recorded). */
+      reportId: string | null;
       rows: number;
       /** E.g. a format that couldn't be created. */
       warnings: string[];
@@ -437,6 +446,33 @@ export type ReportOutcome =
       durationMs: number;
     }
   | Extract<QueryOutcome, { ok: false }>;
+
+export type ReportFileFormat = "pdf" | "xlsx";
+
+/** A generated report in the Reports history. */
+export interface ReportRun {
+  id: string;
+  title: string;
+  /** The saved query it came from; it may have changed or been deleted since. */
+  queryId: string | null;
+  queryName: string;
+  sql: string;
+  variables: VariableDef[];
+  values: Record<string, VariableValue>;
+  templateName: string;
+  /** The template exactly as used, including the orientation chosen. */
+  template: unknown;
+  connectionId: string | null;
+  connectionName: string;
+  databaseName: string;
+  rows: number;
+  /** `exists` is checked each time the list loads. */
+  files: (GeneratedReportFile & { exists: boolean })[];
+  warnings: string[];
+  durationMs: number;
+  /** RFC 3339, UTC. */
+  createdAt: string;
+}
 
 /** Rows a preview reads (src-tauri/src/report/mod.rs). */
 export const REPORT_PREVIEW_ROWS = 200;
@@ -522,8 +558,17 @@ export interface IntalixClient {
     generate(connectionId: string, request: ReportRequest, signal?: AbortSignal): Promise<ReportOutcome>;
     /** Runs the first rows and draws the first PDF pages. Formats in the request are ignored. */
     preview(connectionId: string, request: ReportRequest, signal?: AbortSignal): Promise<ReportPreviewOutcome>;
-    /** Opens a report created in this session, or shows it in File Explorer. */
-    open(path: string, reveal: boolean): Promise<void>;
+    /** Generated reports, newest first, with whether each file is still on disk. */
+    list(): Promise<ReportRun[]>;
+    /** Opens a report file, or shows it in File Explorer. */
+    open(id: string, format: ReportFileFormat, reveal: boolean): Promise<void>;
+    /**
+     * Saves a copy of a report file where the user chooses; resolves with the new path.
+     * Closing the Save dialog rejects with an AbortError.
+     */
+    saveCopy(id: string, format: ReportFileFormat): Promise<string>;
+    /** Removes a report from the history, and its files when `deleteFiles` is set. */
+    remove(id: string, deleteFiles: boolean): Promise<void>;
   };
   /** PostgreSQL language service. `variables: null` where variables are not available. */
   sql: {

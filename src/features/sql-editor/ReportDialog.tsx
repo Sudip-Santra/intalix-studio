@@ -27,6 +27,7 @@ import {
   REPORT_EXCEL_MAX_ROWS,
   REPORT_PDF_MAX_ROWS,
   REPORT_PREVIEW_ROWS,
+  type ReportFileFormat,
   type ReportOutcome,
   type ReportPreviewOutcome,
   type ReportRequest,
@@ -45,15 +46,35 @@ import { BUILT_IN_TEMPLATES, normalizeDefinition, type TemplateEntry } from "@/f
 import { Thumbnail } from "@/features/templates/TemplatesPage";
 import { TYPE_LABELS, labelFromName, valueProblem } from "./model";
 
+/** Choices to start from instead of the last ones (Run again from Reports). */
+export interface ReportInitial {
+  title: string;
+  /** The template exactly as used before, offered as the first choice. */
+  template: unknown;
+  templateName: string;
+  pdf: boolean;
+  xlsx: boolean;
+  /** Folder the Save dialog starts in. */
+  folder: string | null;
+}
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   connectionId: string;
+  /** The saved query, when the query is saved (recorded with the report). */
+  queryId?: string | null;
   /** The query name; the default report title. */
   queryName: string;
   sql: string;
   variables: VariableDef[];
+  initial?: ReportInitial | null;
+  /** Called after a report is written. */
+  onGenerated?: (reportId: string | null) => void;
 };
+
+/** The template used last time, listed first when running a report again. */
+const AS_USED_ID = "as-used";
 
 type Phase =
   | { step: "form" }
@@ -102,7 +123,7 @@ function fileSize(bytes: number) {
 }
 
 /** A filter as the report header will show it. */
-function filterSummary(def: VariableDef): string {
+export function filterSummary(def: VariableDef): string {
   if (!def.required) return "All (filter off)";
   const v = def.default;
   if (v == null) return "—";
@@ -111,7 +132,17 @@ function filterSummary(def: VariableDef): string {
   return def.type === "date" ? formatDisplayDate(v) : v;
 }
 
-export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql, variables }: Props) {
+export function ReportDialog({
+  open,
+  onOpenChange,
+  connectionId,
+  queryId = null,
+  queryName,
+  sql,
+  variables,
+  initial = null,
+  onGenerated,
+}: Props) {
   const [saved, setSaved] = useState<TemplateEntry[]>([]);
   const [title, setTitle] = useState(queryName);
   const [templateId, setTemplateId] = useState(() => readLast()?.templateId ?? BUILT_IN_TEMPLATES[0]?.id ?? "");
@@ -121,12 +152,19 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
   const [phase, setPhase] = useState<Phase>({ step: "form" });
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   // Fresh form each time the dialog opens.
   useEffect(() => {
     if (!open) return;
-    setTitle(queryName);
+    setTitle(initial?.title ?? queryName);
+    if (initial) {
+      setTemplateId(AS_USED_ID);
+      setPdf(initial.pdf);
+      setXlsx(initial.xlsx);
+    }
+    setFileError(null);
     setPhase({ step: "form" });
     setPreviewing(false);
     setPreview(null);
@@ -149,9 +187,22 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
     return () => {
       live = false;
     };
-  }, [open, queryName]);
+  }, [open, queryName, initial]);
 
-  const templates = useMemo(() => [...saved, ...BUILT_IN_TEMPLATES], [saved]);
+  const templates = useMemo(() => {
+    const asUsed: TemplateEntry[] = initial
+      ? [
+          {
+            id: AS_USED_ID,
+            name: initial.templateName,
+            builtIn: false,
+            definition: normalizeDefinition(initial.template),
+            updatedAt: null,
+          },
+        ]
+      : [];
+    return [...asUsed, ...saved, ...BUILT_IN_TEMPLATES];
+  }, [saved, initial]);
   const template = templates.find((t) => t.id === templateId) ?? templates[0];
   const missing = variables.filter((v) => v.required && valueProblem(v, v.default) != null);
   const ready = Boolean(sql.trim()) && missing.length === 0 && template != null;
@@ -174,8 +225,12 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
       template: { ...definition, page: { ...definition.page, orientation } },
       pdf,
       xlsx,
+      queryId,
+      queryName,
+      templateName: template.name,
+      folder: initial?.folder ?? null,
     };
-  }, [template, title, queryName, sql, variables, orientation, pdf, xlsx]);
+  }, [template, title, queryName, queryId, sql, variables, orientation, pdf, xlsx, initial]);
 
   // Redraw the preview when what it shows changes (the formats don't affect it).
   const previewKey =
@@ -216,14 +271,18 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
 
   async function generate() {
     if (!canGenerate || !template || !request) return;
-    saveLast({ templateId: template.id, pdf, xlsx });
+    // The template as used last time isn't a stored one, so it isn't remembered.
+    if (template.id !== AS_USED_ID) saveLast({ templateId: template.id, pdf, xlsx });
+    setFileError(null);
     const controller = new AbortController();
     abortRef.current = controller;
     setPhase({ step: "generating" });
     try {
       const outcome = await client.reports.generate(connectionId, request, controller.signal);
-      if (outcome.ok) setPhase({ step: "done", outcome });
-      else setPhase({ step: "failed", message: outcome.message, hint: outcome.hint });
+      if (outcome.ok) {
+        setPhase({ step: "done", outcome });
+        onGenerated?.(outcome.reportId);
+      } else setPhase({ step: "failed", message: outcome.message, hint: outcome.hint });
     } catch (e) {
       // Closing the Save dialog (or Cancel) just returns to the form.
       if (e instanceof DOMException && e.name === "AbortError") setPhase({ step: "form" });
@@ -232,6 +291,13 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
       abortRef.current = null;
     }
   }
+
+  const openFile = (reportId: string, format: ReportFileFormat, reveal: boolean) => {
+    setFileError(null);
+    client.reports
+      .open(reportId, format, reveal)
+      .catch((e: unknown) => setFileError(e instanceof Error ? e.message : "The file could not be opened."));
+  };
 
   const close = (next: boolean) => {
     if (!next && phase.step === "generating") abortRef.current?.abort();
@@ -296,7 +362,8 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
                           <span className="min-w-0">
                             <span className="block truncate text-[13px] font-medium">{t.name}</span>
                             <span className="block truncate text-[11px] text-subtle-foreground">
-                              {t.builtIn ? "Built-in" : "My template"} · {t.definition.page.size}
+                              {t.id === AS_USED_ID ? "As used last time" : t.builtIn ? "Built-in" : "My template"} ·{" "}
+                              {t.definition.page.size}
                             </span>
                           </span>
                         </button>
@@ -421,6 +488,7 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
             </div>
             <ul className="divide-y divide-border border border-border">
               {phase.outcome.files.map((f) => {
+                const reportId = phase.outcome.reportId;
                 const Icon = f.format === "pdf" ? FileText : FileSpreadsheet;
                 return (
                   <li key={f.path} className="flex items-center gap-3 px-3 py-2.5">
@@ -434,16 +502,25 @@ export function ReportDialog({ open, onOpenChange, connectionId, queryName, sql,
                         {f.pages != null && ` · ${f.pages} ${f.pages === 1 ? "page" : "pages"}`}
                       </p>
                     </div>
-                    <Button size="sm" variant="primary" onClick={() => void client.reports.open(f.path, false)}>
-                      Open
-                    </Button>
-                    <Button size="sm" onClick={() => void client.reports.open(f.path, true)}>
-                      <FolderOpen /> Show in folder
-                    </Button>
+                    {reportId != null && (
+                      <>
+                        <Button size="sm" variant="primary" onClick={() => openFile(reportId, f.format, false)}>
+                          Open
+                        </Button>
+                        <Button size="sm" onClick={() => openFile(reportId, f.format, true)}>
+                          <FolderOpen /> Show in folder
+                        </Button>
+                      </>
+                    )}
                   </li>
                 );
               })}
             </ul>
+            {fileError && (
+              <p role="alert" className="text-xs text-danger">
+                {fileError}
+              </p>
+            )}
             {phase.outcome.warnings.map((w) => (
               <p
                 key={w}

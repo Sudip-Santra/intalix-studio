@@ -13,6 +13,7 @@ use sqlx::sqlite::{
 
 use crate::error::{AppError, AppResult};
 use crate::model::{ConnectionDraft, ConnectionProfile, Environment, SslMode};
+use crate::report::history::{HistoryFile, LIST_LIMIT, ReportRun};
 use crate::saved_queries::{SavedQuery, SavedQueryDraft};
 use crate::templates::{ReportTemplate, SCHEMA_VERSION};
 
@@ -276,6 +277,119 @@ impl Store {
             .await?;
         Ok(())
     }
+
+    /* ---------------------------------- report history ---------------------------------- */
+
+    pub async fn insert_report_run(&self, run: &ReportRun) -> AppResult<()> {
+        let files: Vec<&crate::report::GeneratedFile> = run.files.iter().map(|f| &f.file).collect();
+        sqlx::query(
+            "INSERT INTO report_history (id, title, query_id, query_name, sql_text, variables, filter_values, \
+                 template_name, template, connection_id, connection_name, database_name, row_count, files, \
+                 warnings, duration_ms, created_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&run.id)
+        .bind(&run.title)
+        .bind(&run.query_id)
+        .bind(&run.query_name)
+        .bind(&run.sql)
+        .bind(to_json(&run.variables)?)
+        .bind(to_json(&run.values)?)
+        .bind(&run.template_name)
+        .bind(to_json(&run.template)?)
+        .bind(&run.connection_id)
+        .bind(&run.connection_name)
+        .bind(&run.database_name)
+        .bind(i64::try_from(run.rows).unwrap_or(i64::MAX))
+        .bind(to_json(&files)?)
+        .bind(to_json(&run.warnings)?)
+        .bind(i64::try_from(run.duration_ms).unwrap_or(i64::MAX))
+        .bind(&run.created_at)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Newest first, at most `LIST_LIMIT`.
+    pub async fn list_report_runs(&self) -> AppResult<Vec<ReportRun>> {
+        let rows = sqlx::query("SELECT * FROM report_history ORDER BY created_at DESC LIMIT ?")
+            .bind(LIST_LIMIT)
+            .fetch_all(&self.pool)
+            .await?;
+        // One damaged row must not hide every other report.
+        Ok(rows
+            .iter()
+            .filter_map(|r| match row_to_report_run(r) {
+                Ok(run) => Some(run),
+                Err(e) => {
+                    tracing::warn!(error = %e, "skipping unreadable report history entry");
+                    None
+                }
+            })
+            .collect())
+    }
+
+    pub async fn get_report_run(&self, id: &str) -> AppResult<ReportRun> {
+        let row = sqlx::query("SELECT * FROM report_history WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or_else(|| AppError::not_found("This report is no longer in the history."))?;
+        row_to_report_run(&row)
+    }
+
+    pub async fn delete_report_run(&self, id: &str) -> AppResult<()> {
+        sqlx::query("DELETE FROM report_history WHERE id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+}
+
+/// A value as text for a JSON column.
+fn to_json<T: serde::Serialize + ?Sized>(value: &T) -> AppResult<String> {
+    serde_json::to_string(value).map_err(|e| AppError::internal("saving report history", e))
+}
+
+fn row_to_report_run(r: &sqlx::sqlite::SqliteRow) -> AppResult<ReportRun> {
+    fn parse<T: serde::de::DeserializeOwned>(
+        r: &sqlx::sqlite::SqliteRow,
+        col: &str,
+    ) -> AppResult<T> {
+        let text: String = r.try_get(col)?;
+        serde_json::from_str(&text).map_err(|e| AppError::internal("reading report history", e))
+    }
+    let count = |col: &str| -> AppResult<u64> {
+        let v: i64 = r.try_get(col)?;
+        Ok(u64::try_from(v).unwrap_or(0))
+    };
+    let files: Vec<crate::report::GeneratedFile> = parse(r, "files")?;
+    Ok(ReportRun {
+        id: r.try_get("id")?,
+        title: r.try_get("title")?,
+        query_id: r.try_get("query_id")?,
+        query_name: r.try_get("query_name")?,
+        sql: r.try_get("sql_text")?,
+        variables: parse(r, "variables")?,
+        values: parse(r, "filter_values")?,
+        template_name: r.try_get("template_name")?,
+        template: parse(r, "template")?,
+        connection_id: r.try_get("connection_id")?,
+        connection_name: r.try_get("connection_name")?,
+        database_name: r.try_get("database_name")?,
+        rows: count("row_count")?,
+        files: files
+            .into_iter()
+            .map(|file| HistoryFile {
+                file,
+                exists: false,
+            })
+            .collect(),
+        warnings: parse(r, "warnings")?,
+        duration_ms: count("duration_ms")?,
+        created_at: r.try_get("created_at")?,
+    })
 }
 
 fn row_to_saved_query(r: &sqlx::sqlite::SqliteRow) -> AppResult<SavedQuery> {
@@ -459,5 +573,66 @@ mod tests {
         store.delete_saved_query("q1").await.unwrap();
         assert!(store.list_saved_queries().await.unwrap().is_empty());
         assert!(store.get_saved_query("q1").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn report_history_round_trip() {
+        use crate::report::GeneratedFile;
+        let store = Store::in_memory().await.unwrap();
+        let run = |id: &str, at: &str| ReportRun {
+            id: id.into(),
+            title: "Monthly Sales".into(),
+            query_id: None,
+            query_name: "Sales".into(),
+            sql: "SELECT * FROM orders WHERE region = {{region}}".into(),
+            variables: vec![],
+            values: [("region".to_string(), serde_json::json!("North"))]
+                .into_iter()
+                .collect(),
+            template_name: "Corporate".into(),
+            template: serde_json::json!({"page": {"orientation": "landscape"}}),
+            connection_id: Some("c1".into()),
+            connection_name: "Local".into(),
+            database_name: "sales".into(),
+            rows: 42,
+            files: vec![HistoryFile {
+                file: GeneratedFile {
+                    format: "pdf".into(),
+                    path: r"C:\Reports\Monthly Sales.pdf".into(),
+                    name: "Monthly Sales.pdf".into(),
+                    size_bytes: 1000,
+                    pages: Some(2),
+                },
+                exists: true,
+            }],
+            warnings: vec!["note".into()],
+            duration_ms: 1200,
+            created_at: at.into(),
+        };
+        store
+            .insert_report_run(&run("a", "2026-11-13T10:00:00Z"))
+            .await
+            .unwrap();
+        store
+            .insert_report_run(&run("b", "2026-11-14T10:00:00Z"))
+            .await
+            .unwrap();
+
+        let list = store.list_report_runs().await.unwrap();
+        assert_eq!(
+            list.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["b", "a"]
+        );
+        let a = store.get_report_run("a").await.unwrap();
+        assert_eq!(a.values["region"], "North");
+        assert_eq!(a.template["page"]["orientation"], "landscape");
+        assert_eq!(a.files[0].file.pages, Some(2));
+        assert_eq!(a.rows, 42);
+        // Whether a file exists is decided when listing, never stored.
+        assert!(!a.files[0].exists);
+
+        store.delete_report_run("a").await.unwrap();
+        assert!(store.get_report_run("a").await.is_err());
+        assert_eq!(store.list_report_runs().await.unwrap().len(), 1);
     }
 }

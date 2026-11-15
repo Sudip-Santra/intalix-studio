@@ -14,6 +14,7 @@ use crate::model::{
     RelationDetail, SaveConnectionResult, SchemaObjects, SchemaSummary,
 };
 use crate::pg::variables::CheckOutcome;
+use crate::report::history::{FileFormat, ReportRun};
 use crate::report::{PreviewOutcome, ReportOutcome, ReportRequest};
 use crate::saved_queries::{SavedQuery, SavedQueryDraft};
 use crate::service::{AppState, OptionsOutcome};
@@ -295,6 +296,35 @@ pub async fn report_preview(
 }
 
 #[tauri::command]
-pub async fn report_open(state: State<'_, AppState>, path: String, reveal: bool) -> AppResult<()> {
-    state.open_report(&path, reveal).await
+pub async fn report_open(
+    state: State<'_, AppState>,
+    id: String,
+    format: FileFormat,
+    reveal: bool,
+) -> AppResult<()> {
+    state.open_report(&id, format, reveal).await
+}
+
+#[tauri::command]
+pub async fn reports_list(state: State<'_, AppState>) -> AppResult<Vec<ReportRun>> {
+    state.list_reports().await
+}
+
+#[tauri::command]
+pub async fn report_save_copy(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    format: FileFormat,
+) -> AppResult<String> {
+    state.save_report_copy(&app, &id, format).await
+}
+
+#[tauri::command]
+pub async fn report_delete(
+    state: State<'_, AppState>,
+    id: String,
+    delete_files: bool,
+) -> AppResult<()> {
+    state.delete_report(&id, delete_files).await
 }

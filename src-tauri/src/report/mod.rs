@@ -9,6 +9,7 @@
 pub mod cache;
 pub mod fit;
 pub mod format;
+pub mod history;
 pub mod pdf;
 pub mod template;
 pub mod xlsx;
@@ -49,13 +50,24 @@ pub struct ReportRequest {
     pub template: Value,
     pub pdf: bool,
     pub xlsx: bool,
+    /// The saved query the report comes from, for the history (none when unsaved).
+    #[serde(default)]
+    pub query_id: Option<String>,
+    #[serde(default)]
+    pub query_name: String,
+    /// The template's name, for the history.
+    #[serde(default)]
+    pub template_name: String,
+    /// Folder the Save dialog starts in (Run again starts where the last files were saved).
+    #[serde(default)]
+    pub folder: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneratedFile {
     /// `pdf` or `xlsx`.
-    pub format: &'static str,
+    pub format: String,
     pub path: String,
     pub name: String,
     pub size_bytes: u64,
@@ -67,6 +79,8 @@ pub struct GeneratedFile {
 pub struct ReportSuccess {
     pub ok: bool,
     pub files: Vec<GeneratedFile>,
+    /// The report's entry in the Reports history (`None` if it couldn't be recorded).
+    pub report_id: Option<String>,
     pub rows: u64,
     /// Things the user should know, e.g. a format that was skipped.
     pub warnings: Vec<String>,
@@ -468,7 +482,7 @@ pub fn display_name(path: &Path) -> String {
 
 pub fn generated(format: &'static str, path: &Path, pages: Option<usize>) -> GeneratedFile {
     GeneratedFile {
-        format,
+        format: format.to_owned(),
         path: path.to_string_lossy().into_owned(),
         name: display_name(path),
         size_bytes: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
@@ -608,6 +622,10 @@ mod tests {
             template: json!({}),
             pdf,
             xlsx,
+            query_id: None,
+            query_name: String::new(),
+            template_name: String::new(),
+            folder: None,
         }
     }
 

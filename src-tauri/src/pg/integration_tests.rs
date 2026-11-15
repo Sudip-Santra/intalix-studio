@@ -952,6 +952,10 @@ async fn variable_steps(handle: &crate::pg::connect::PoolHandle, jobs: &Jobs) {
         template: json!({}),
         pdf: true,
         xlsx: true,
+        query_id: None,
+        query_name: String::new(),
+        template_name: String::new(),
+        folder: None,
     })
     .unwrap();
     jobs.register("report");

@@ -45,8 +45,6 @@ pub struct AppState {
     pub jobs: Jobs,
     /// Database names for SQL hints, per connection.
     pub catalogs: Catalogs,
-    /// Report files written in this session; only these can be opened from the UI.
-    pub generated: std::sync::Mutex<std::collections::HashSet<std::path::PathBuf>>,
     /// Rows and layout of the last report preview.
     pub previews: report::cache::PreviewCache,
 }
@@ -580,9 +578,13 @@ impl AppState {
 
         // Where to save. With both formats the Excel file goes next to the PDF.
         let ext = if request.pdf { "pdf" } else { "xlsx" };
-        let dialog = app
-            .dialog()
-            .file()
+        let mut dialog = app.dialog().file();
+        if let Some(folder) = request.folder.as_deref().map(std::path::Path::new)
+            && folder.is_dir()
+        {
+            dialog = dialog.set_directory(folder);
+        }
+        let dialog = dialog
             .set_title("Save report")
             .set_file_name(format!("{}.{ext}", report::file_stem(&prepared.title)))
             .add_filter(
@@ -686,23 +688,181 @@ impl AppState {
             return failed(AppError::invalid(warnings.join(" ")));
         }
 
-        let mut generated = self
-            .generated
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for f in &files {
-            generated.insert(std::path::PathBuf::from(&f.path));
-        }
-        drop(generated);
+        let duration_ms = report::elapsed(started);
+        let report_id = match self
+            .record_report(
+                profile_id,
+                &request,
+                &prepared.title,
+                &files,
+                fetched.rows,
+                &warnings,
+                duration_ms,
+            )
+            .await
+        {
+            Ok(id) => Some(id),
+            Err(e) => {
+                tracing::warn!(error = %e, "report not added to the history");
+                warnings
+                    .push("The report was saved, but it couldn't be added to Reports.".to_owned());
+                None
+            }
+        };
         tracing::info!(files = files.len(), rows = fetched.rows, "report generated");
         Ok(ReportOutcome::Ok(ReportSuccess {
             ok: true,
             files,
+            report_id,
             rows: fetched.rows,
             warnings,
             from_preview: kept.is_some(),
-            duration_ms: report::elapsed(started),
+            duration_ms,
         }))
+    }
+
+    /// Adds a generated report to the history.
+    #[allow(clippy::too_many_arguments)]
+    async fn record_report(
+        &self,
+        profile_id: &str,
+        request: &ReportRequest,
+        title: &str,
+        files: &[report::GeneratedFile],
+        rows: u64,
+        warnings: &[String],
+        duration_ms: u64,
+    ) -> AppResult<String> {
+        let profile = self.store.get_profile(profile_id).await.ok();
+        let id = uuid::Uuid::new_v4().to_string();
+        let query_id = request
+            .query_id
+            .as_deref()
+            .filter(|q| crate::saved_queries::validate_query_id(q).is_ok())
+            .map(str::to_owned);
+        let name = |text: &str, fallback: &str| {
+            let t: String = text.trim().chars().take(200).collect();
+            if t.is_empty() { fallback.to_owned() } else { t }
+        };
+        let run = report::history::ReportRun {
+            id: id.clone(),
+            title: title.to_owned(),
+            query_id,
+            query_name: name(&request.query_name, title),
+            sql: request.sql.clone(),
+            variables: request.variables.clone(),
+            values: request.values.clone(),
+            template_name: name(&request.template_name, "Template"),
+            template: request.template.clone(),
+            connection_id: Some(profile_id.to_owned()),
+            connection_name: profile
+                .as_ref()
+                .map_or_else(String::new, |p| p.name.clone()),
+            database_name: profile
+                .as_ref()
+                .map_or_else(String::new, |p| p.database.clone()),
+            rows,
+            files: files
+                .iter()
+                .map(|f| report::history::HistoryFile {
+                    file: f.clone(),
+                    exists: true,
+                })
+                .collect(),
+            warnings: warnings.to_vec(),
+            duration_ms,
+            created_at: crate::storage::now_iso(),
+        };
+        self.store.insert_report_run(&run).await?;
+        Ok(id)
+    }
+
+    /// Generated reports, newest first, with whether each file is still where it was saved.
+    pub async fn list_reports(&self) -> AppResult<Vec<report::history::ReportRun>> {
+        let mut runs = self.store.list_report_runs().await?;
+        tokio::task::spawn_blocking(move || {
+            for run in &mut runs {
+                report::history::check_files(run);
+            }
+            runs
+        })
+        .await
+        .map_err(|e| AppError::internal("checking report files", e))
+    }
+
+    /// Opens a report file from the history, or shows it in File Explorer.
+    pub async fn open_report(
+        &self,
+        id: &str,
+        format: report::history::FileFormat,
+        reveal: bool,
+    ) -> AppResult<()> {
+        report::history::validate_id(id)?;
+        let run = self.store.get_report_run(id).await?;
+        let path = report::history::existing_file(&run, format)?;
+        tokio::task::spawn_blocking(move || {
+            if reveal {
+                tauri_plugin_opener::reveal_item_in_dir(&path)
+            } else {
+                tauri_plugin_opener::open_path(&path, None::<&str>)
+            }
+        })
+        .await
+        .map_err(|e| AppError::internal("opening the report", e))?
+        .map_err(|e| AppError::invalid("The report could not be opened.").with_hint(e.to_string()))
+    }
+
+    /// Saves a copy of a report file where the user chooses. Closing the dialog cancels.
+    pub async fn save_report_copy(
+        &self,
+        app: &tauri::AppHandle,
+        id: &str,
+        format: report::history::FileFormat,
+    ) -> AppResult<String> {
+        use tauri_plugin_dialog::DialogExt;
+
+        report::history::validate_id(id)?;
+        let run = self.store.get_report_run(id).await?;
+        let source = report::history::existing_file(&run, format)?;
+        let ext = format.as_str();
+        let dialog = app
+            .dialog()
+            .file()
+            .set_title("Save a copy")
+            .set_file_name(report::display_name(&source))
+            .add_filter(
+                if format == report::history::FileFormat::Pdf {
+                    "PDF report"
+                } else {
+                    "Excel workbook"
+                },
+                &[ext],
+            );
+        let chosen = tokio::task::spawn_blocking(move || dialog.blocking_save_file())
+            .await
+            .map_err(|e| AppError::internal("save dialog", e))?
+            .ok_or_else(AppError::cancelled)?
+            .into_path()
+            .map_err(|e| AppError::internal("save dialog path", e))?;
+        let target = chosen.with_extension(ext);
+        let copied = target.clone();
+        tokio::task::spawn_blocking(move || report::history::copy_file(&source, &copied))
+            .await
+            .map_err(|e| AppError::internal("copying the report", e))??;
+        Ok(target.to_string_lossy().into_owned())
+    }
+
+    /// Removes a report from the history, and its files too when asked. If a file can't be
+    /// deleted, nothing is removed.
+    pub async fn delete_report(&self, id: &str, delete_files: bool) -> AppResult<()> {
+        report::history::validate_id(id)?;
+        let run = self.store.get_report_run(id).await?;
+        if delete_files {
+            tokio::task::spawn_blocking(move || report::history::delete_files(&run))
+                .await
+                .map_err(|e| AppError::internal("deleting report files", e))??;
+        }
+        self.store.delete_report_run(id).await
     }
 
     /// Runs the first rows of a SQL Editor query and draws the first PDF pages.
@@ -802,34 +962,6 @@ impl AppState {
             })),
             Err(error) => failed(error),
         }
-    }
-
-    /// Opens a report written in this session, or shows it in File Explorer.
-    pub async fn open_report(&self, path: &str, reveal: bool) -> AppResult<()> {
-        let path = std::path::PathBuf::from(path);
-        let known = self
-            .generated
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .contains(&path);
-        if !known {
-            return Err(AppError::invalid(
-                "Only reports created here can be opened.",
-            ));
-        }
-        if !path.exists() {
-            return Err(AppError::not_found("The report file was moved or deleted."));
-        }
-        tokio::task::spawn_blocking(move || {
-            if reveal {
-                tauri_plugin_opener::reveal_item_in_dir(&path)
-            } else {
-                tauri_plugin_opener::open_path(&path, None::<&str>)
-            }
-        })
-        .await
-        .map_err(|e| AppError::internal("opening the report", e))?
-        .map_err(|e| AppError::invalid("The report could not be opened.").with_hint(e.to_string()))
     }
 
     /* --------------------------------- pooled access --------------------------------- */

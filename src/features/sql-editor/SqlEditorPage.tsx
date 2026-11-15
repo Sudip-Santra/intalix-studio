@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import {
   client,
+  type ReportRun,
   type SavedQuery,
   type SqlVariableReference,
   type VariableDef,
@@ -55,14 +56,22 @@ import { VariablesPanel } from "./VariablesPanel";
 
 const ROW_LIMITS = [100, 500, 1000, 5000, 10000];
 
+/** A request from another page to open a report's query (`nonce` makes each request new). */
+export interface OpenReportQuery {
+  nonce: number;
+  run: ReportRun;
+}
+
 type Props = {
   profile: ConnectionProfile;
   /** True while this section is showing (keyboard shortcuts only apply then). */
   active: boolean;
+  openRequest?: OpenReportQuery | null;
 };
 
-export function SqlEditorPage({ profile, active }: Props) {
+export function SqlEditorPage({ profile, active, openRequest = null }: Props) {
   const [saved, setSaved] = useState<SavedQuery[]>([]);
+  const [savedLoaded, setSavedLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [baseline, setBaseline] = useState<QueryDraft>(() => blankDraft("Untitled Query"));
@@ -103,7 +112,8 @@ export function SqlEditorPage({ profile, active }: Props) {
       .then((list) => live && setSaved(list))
       .catch(
         (e: unknown) => live && setLoadError(e instanceof Error ? e.message : "Saved queries could not be loaded."),
-      );
+      )
+      .finally(() => live && setSavedLoaded(true));
     return () => {
       live = false;
     };
@@ -215,12 +225,13 @@ export function SqlEditorPage({ profile, active }: Props) {
     else action();
   }
 
-  function openDraft(next: QueryDraft) {
+  /** `baseline` is what counts as unchanged (the saved version), when it differs from `next`. */
+  function openDraft(next: QueryDraft, baseline: QueryDraft = next) {
     abortSilently();
     untouched.current = new Set();
     setNameHint(false);
     setDraft(next);
-    setBaseline(next);
+    setBaseline(baseline);
     setShowProblems(false);
     setReferences([]);
     setCheck({ status: "idle" });
@@ -279,6 +290,35 @@ export function SqlEditorPage({ profile, active }: Props) {
       setSaveError(e instanceof Error ? e.message : "The query could not be deleted.");
     }
   }
+
+  // A report's query, opened from Reports: the saved query when it still has the same SQL
+  // (with the report's filter values, so differences show as unsaved changes), otherwise a
+  // new unsaved query. Waits for the saved list so it can tell which applies.
+  const handledOpen = useRef(0);
+  useEffect(() => {
+    if (!openRequest || !savedLoaded || openRequest.nonce === handledOpen.current) return;
+    handledOpen.current = openRequest.nonce;
+    const { run } = openRequest;
+    const variables = structuredClone(run.variables.map((v) => ({ ...v, default: run.values[v.name] ?? v.default })));
+    const source = run.queryId ? saved.find((q) => q.id === run.queryId) : undefined;
+    guard(() => {
+      if (source && source.sql === run.sql) {
+        openDraft({ ...toDraft(source), variables }, toDraft(source));
+      } else {
+        openDraft({
+          id: "",
+          name: uniqueName(
+            run.queryName || run.title,
+            saved.map((q) => q.name),
+          ),
+          description: "",
+          sql: run.sql,
+          variables,
+        });
+      }
+    });
+    // guard/openDraft are recreated each render; the request itself is what matters.
+  }, [openRequest, savedLoaded]);
 
   useEffect(() => {
     if (!justSaved) return;
@@ -515,6 +555,7 @@ export function SqlEditorPage({ profile, active }: Props) {
         open={reportOpen}
         onOpenChange={setReportOpen}
         connectionId={profile.id}
+        queryId={draft.id || null}
         queryName={draft.name}
         sql={draft.sql}
         variables={draft.variables}

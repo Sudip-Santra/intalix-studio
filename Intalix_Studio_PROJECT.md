@@ -1345,7 +1345,7 @@ this section wins.
 | SQL workspace: editor with PostgreSQL syntax and schema autocomplete, run selection, cancel, row limit, typed result grid, read-only statement guard | UI done, simulated backend |
 | Right-click menus (pgAdmin-style, read-only items) on explorer, tabs and result grid; browser menu suppressed | UI done |
 | Real backend: connections, credential storage, schema introspection, read-only query execution, cancellation | Done, tested against PostgreSQL 17 |
-| Command allow-list: the window may call only the 30 declared backend commands | Done |
+| Command allow-list: the window may call only the 33 declared backend commands | Done |
 | Report template designer: built-in templates, live true-size preview with real pagination, full design settings, save/duplicate/delete | Done, stored in local SQLite |
 | SQL Editor: Rust PostgreSQL language service (hints, live diagnostics, server check), typed `{{variables}}` as filters, saved queries | Done, stored in local SQLite |
 | Report generation: SQL Editor query + report template → PDF (Typst) and Excel (rust_xlsxwriter), Save dialog, Open / Show in folder | Done |
@@ -1571,14 +1571,54 @@ this section wins.
     shortened with "…" (a warning says so; Excel keeps the full text),
     so values never spill into the next column.
 -   **Security:** the Save dialog is opened by the backend (the UI can't
-    choose arbitrary paths), and only files written in this session can
-    be opened. Commands `report_generate`, `report_preview`,
-    `report_open`.
+    choose arbitrary paths). Files are opened, copied and deleted by
+    history id and format; the path always comes from the history, and
+    only an existing file with the format's extension is ever touched.
+    Commands `report_generate`, `report_preview`, `report_open`.
 -   **Checking the layout:** `cargo test report_preview -- --ignored`
     with `INTALIX_REPORT_PREVIEW=<folder>` writes sample PDFs and page
     images for the Corporate, Modern and Finance Ledger templates;
     `wide_report_preview` does the same for a 22-column table in portrait
     and landscape.
+
+### 24.3.4 Reports page (2026-11-15)
+
+-   **Rail:** the **Reports** section replaces the "coming soon" entry;
+    the Run History entry is removed (not wanted).
+-   **History:** every generated report is recorded in SQLite
+    (`report_history`, migration 0004) as a snapshot: title, SQL,
+    filters and their values, the template as used (with orientation),
+    connection and database name, row count, files (path, size, pages),
+    warnings and duration. No result data or credentials. The saved
+    query's id is kept for reference only, so a changed or deleted saved
+    query or template doesn't change what the history says. If recording
+    fails, the report is still saved and the done screen says so.
+-   **Layout:** left, the history newest first, grouped Today / Yesterday
+    / date, with search (title, query, template, connection) and refresh;
+    a warning mark when a file is missing. Right, the selected report:
+    files, details (query and whether the saved query has changed or
+    been deleted since, template with paper and orientation, connection),
+    the filters used, and the SQL (read-only editor, Copy SQL).
+-   **File actions:** **Open**, **Show in folder** and **Save a copy…**
+    (Save dialog, copied through a temporary file). Files are checked
+    each time the page is shown; a moved or deleted file is marked and
+    offers **Run again** instead.
+-   **Run again…** opens Generate Report with the same name, formats,
+    filter values and template as used (listed first as "As used last
+    time"; any other template can be picked); the Save dialog starts in
+    the folder of the last files. It runs on the current connection (the
+    details note when the report was made on another one). The new report
+    is selected when done.
+-   **Open in SQL Editor** opens the saved query with the report's filter
+    values when it still has the same SQL (value differences show as
+    unsaved changes), otherwise a new unsaved query with the report's SQL
+    and filters. Unsaved work in the editor is confirmed first.
+-   **Delete report…** removes it from the history, and optionally its
+    files ("Also delete the files from disk"). If a file can't be deleted
+    (e.g. open in Excel), nothing is removed and the reason is shown.
+-   The list shows the latest 1,000 reports. Commands `reports_list`,
+    `report_save_copy`, `report_delete`; `report_open` now takes a
+    history id and format.
 
 ### 24.4 Notes for the backend
 
@@ -1613,6 +1653,7 @@ src-tauri/src/
 │   ├── format.rs    numbers, dates, column kinds, exact totals
 │   ├── fit.rs       fitting the PDF table to the page width
 │   ├── cache.rs     rows and layout kept from the last preview
+│   ├── history.rs   report history: types and safe file actions
 │   ├── pdf.rs       Typst world, fonts, layout, preview images
 │   ├── report.typ   the PDF layout
 │   └── xlsx.rs      Excel writer

@@ -18,6 +18,7 @@ import type {
   ConnectionProfile,
   ConnectionTestResult,
   IntalixClient,
+  ReportRun,
   SaveConnectionResult,
   StoredTemplate,
 } from "./types";
@@ -261,7 +262,7 @@ export const mockClient: IntalixClient = {
   },
 
   reports: {
-    async generate(_connectionId, request, signal) {
+    async generate(connectionId, request, signal) {
       await wait(1400, signal);
       const stem = request.title.trim() || "Report";
       const files = [
@@ -288,7 +289,27 @@ export const mockClient: IntalixClient = {
             ]
           : []),
       ];
-      return { ok: true, files, rows: 128, warnings: [], fromPreview: false, durationMs: 1400 };
+      const run: ReportRun = {
+        id: crypto.randomUUID(),
+        title: stem,
+        queryId: request.queryId ?? null,
+        queryName: request.queryName || stem,
+        sql: request.sql,
+        variables: structuredClone(request.variables),
+        values: structuredClone(request.values),
+        templateName: request.templateName || "Template",
+        template: structuredClone(request.template),
+        connectionId,
+        connectionName: profiles.find((p) => p.id === connectionId)?.name ?? "Simulated",
+        databaseName: profiles.find((p) => p.id === connectionId)?.database ?? "sample",
+        rows: 128,
+        files: files.map((f) => ({ ...f, exists: true })),
+        warnings: [],
+        durationMs: 1400,
+        createdAt: new Date().toISOString(),
+      };
+      storeMockReports([run, ...loadMockReports()]);
+      return { ok: true, files, reportId: run.id, rows: 128, warnings: [], fromPreview: false, durationMs: 1400 };
     },
     async preview(_connectionId, request, signal) {
       await wait(700, signal);
@@ -305,8 +326,25 @@ export const mockClient: IntalixClient = {
         durationMs: 700,
       };
     },
-    async open() {
+    async list() {
+      await wait(150);
+      return loadMockReports();
+    },
+    async open(id) {
       await wait(100);
+      if (!loadMockReports().some((r) => r.id === id)) throw new Error("This report is no longer in the history.");
+    },
+    async saveCopy(id, format) {
+      await wait(400);
+      const file = loadMockReports()
+        .find((r) => r.id === id)
+        ?.files.find((f) => f.format === format);
+      if (!file) throw new Error("This report has no file in that format.");
+      return file.path.replace(/(\.\w+)$/, " (copy)$1");
+    },
+    async remove(id) {
+      await wait(120);
+      storeMockReports(loadMockReports().filter((r) => r.id !== id));
     },
   },
 
@@ -342,6 +380,26 @@ ${n === 1 ? `<text x="40" y="70" font-family="sans-serif" font-size="22" font-we
 <text x="${w - 40}" y="${h - 24}" text-anchor="end" font-family="sans-serif" font-size="9" fill="#6b7280">Page ${n} of 3</text>
 </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** Generated reports in browser previews, kept like the templates. */
+const REPORTS_KEY = "intalix.simulated.reports";
+
+function loadMockReports(): ReportRun[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(REPORTS_KEY) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as ReportRun[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeMockReports(list: ReportRun[]) {
+  try {
+    localStorage.setItem(REPORTS_KEY, JSON.stringify(list.slice(0, 200)));
+  } catch {
+    // Storage may be unavailable or full; the preview simply won't persist.
+  }
 }
 
 /** Browser previews keep templates in localStorage so they survive a reload. */

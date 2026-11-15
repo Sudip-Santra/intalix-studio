@@ -52,7 +52,6 @@ pub fn run() {
                 pools: Pools::new(),
                 jobs: Jobs::default(),
                 catalogs: Default::default(),
-                generated: Default::default(),
                 previews: Default::default(),
             });
             // Report fonts load in the background, ready for the first preview.
@@ -94,6 +93,9 @@ pub fn run() {
             commands::report_generate,
             commands::report_open,
             commands::report_preview,
+            commands::reports_list,
+            commands::report_save_copy,
+            commands::report_delete,
         ])
         .run(tauri::generate_context!());
 

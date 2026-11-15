@@ -111,7 +111,18 @@ export const tauriClient: IntalixClient = {
   reports: {
     generate: (connectionId, request, signal) => cancellable("report_generate", { connectionId, request }, signal),
     preview: (connectionId, request, signal) => cancellable("report_preview", { connectionId, request }, signal),
-    open: (path, reveal) => call("report_open", { path, reveal }),
+    list: () => call("reports_list"),
+    open: (id, format, reveal) => call("report_open", { id, format, reveal }),
+    async saveCopy(id, format) {
+      try {
+        return await invoke<string>("report_save_copy", { id, format });
+      } catch (e) {
+        // Closing the Save dialog cancels.
+        if (isBackendError(e) && e.category === "cancelled") throw abortError();
+        throw toError(e);
+      }
+    },
+    remove: (id, deleteFiles) => call("report_delete", { id, deleteFiles }),
   },
 
   sql: {
