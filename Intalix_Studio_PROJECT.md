@@ -1716,7 +1716,7 @@ this section wins.
     Inter / JetBrains Mono, scoped to `.film`, so they look like the app.
 -   Sections: hero (datasheet row: product, database, platform, release;
     "Ready-to-send reports / from your data." (database-agnostic; more databases are planned) over visible column hairlines; lead,
-    Download and "See it work"; a ruled contents strip linking 01-05);
+    Download and "See it work");
     numbered parts, each with a ruled head (mono label, condensed h2, short
     text): **01 Query Builder** (film, "Fig. 1" caption, three facts),
     **02 SQL Editor** (film, "Fig. 2", three facts), **03 Reports** (ruled
@@ -1744,6 +1744,13 @@ this section wins.
     screen), stop when scrolled fully away or when the tab is hidden, loop, and have a Replay button. With "reduce
     motion" they show their finished state.
 -   Motion elsewhere: only quiet scroll reveals and the FAQ slide.
+-   **Mobile menu (2026-11-16):** at 720 px and below the menu button opens
+    a panel that slides in from the right over a dimmed page: the logo and
+    "Intalix Studio" with a close button at the top, the section links in
+    large display type, and the footer content (Email us, legal links,
+    Sitemap, © year) at the bottom. It closes on a link,
+    the dimmed page, the close button or Esc, and the page does not scroll
+    behind it. Same on the legal pages.
 -   SEO: title and description, Open Graph and Twitter tags,
     `SoftwareApplication` and `FAQPage` structured data, one h1 and an
     ordered heading outline, real text (illustrations are labelled

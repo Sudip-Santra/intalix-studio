@@ -696,22 +696,42 @@ const onScroll = () => nav.classList.toggle("is-stuck", window.scrollY > 8);
 onScroll();
 window.addEventListener("scroll", onScroll, { passive: true });
 
+/* Mobile menu: a panel that slides in from the right over a dimmed page. */
 const toggle = document.getElementById("nav-toggle");
 const links = document.getElementById("nav-links");
-toggle.addEventListener("click", () => {
-  const open = links.classList.toggle("is-open");
+const mobileMenu = window.matchMedia("(max-width: 720px)");
+
+function setMenu(open) {
+  links.classList.toggle("is-open", open);
+  nav.classList.toggle("is-menu-open", open);
+  document.documentElement.classList.toggle("menu-open", open);
   toggle.setAttribute("aria-expanded", String(open));
-});
+  if (open) links.querySelector("[data-menu-close]")?.focus();
+}
+toggle.addEventListener("click", () => setMenu(!links.classList.contains("is-open")));
+for (const el of document.querySelectorAll("[data-menu-close]")) {
+  el.addEventListener("click", () => {
+    setMenu(false);
+    toggle.focus();
+  });
+}
 links.addEventListener("click", (e) => {
-  if (e.target.closest("a")) {
-    links.classList.remove("is-open");
-    toggle.setAttribute("aria-expanded", "false");
+  if (e.target.closest("a")) setMenu(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && links.classList.contains("is-open")) {
+    setMenu(false);
+    toggle.focus();
   }
+});
+// Leaving the mobile layout (rotating, resizing) closes the panel.
+mobileMenu.addEventListener("change", (e) => {
+  if (!e.matches) setMenu(false);
 });
 
 /* Highlights the nav link of the section on screen. */
 const sectionLinks = new Map(
-  [...links.querySelectorAll('a[href^="#"]')].map((a) => [a.getAttribute("href").slice(1), a]),
+  [...links.querySelectorAll(':scope > a[href^="#"]')].map((a) => [a.getAttribute("href").slice(1), a]),
 );
 const spy = new IntersectionObserver(
   (entries) => {
@@ -848,4 +868,4 @@ if (tocLinks.length) {
   );
 }
 
-document.getElementById("year").textContent = String(new Date().getFullYear());
+for (const el of document.querySelectorAll("[data-year]")) el.textContent = String(new Date().getFullYear());

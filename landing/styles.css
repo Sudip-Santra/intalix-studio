@@ -60,6 +60,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-h) + 16px);
   -webkit-text-size-adjust: 100%;
+  /* No blue flash when tapping links, buttons or FAQ questions on mobile. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -299,6 +301,30 @@ button {
   stroke: currentColor;
   stroke-width: 1.5;
 }
+/* Mobile menu panel parts; hidden on wider screens. */
+.drawer__head,
+.drawer__foot,
+.nav__scrim {
+  display: none;
+}
+.drawer__close {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.drawer__close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
 
 /* ----------------------------------- hero ----------------------------------- */
 
@@ -336,7 +362,9 @@ button {
   font-weight: 600;
 }
 .hero__title {
-  margin: clamp(40px, 5vw, 72px) 0 clamp(40px, 5vw, 72px) -0.04em;
+  margin: clamp(40px, 5vw, 72px) 0;
+  /* Same 10px indent as the paragraph and buttons below, so they share one left edge. */
+  padding-left: 10px;
   font-family: var(--display);
   font-size: clamp(2.5rem, 9.4vw, 8.9rem);
   font-weight: 800;
@@ -361,54 +389,18 @@ button {
 }
 .hero__cta {
   grid-column: 8 / span 5;
-  display: flex;
-  flex-wrap: wrap;
+  justify-self: start;
+  /* As wide as the two buttons, so the note below centres under them. */
+  display: grid;
+  grid-template-columns: auto auto;
   gap: 10px;
   padding-left: 10px;
 }
 .hero__note {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   margin-top: 4px;
   color: var(--ink-3);
-}
-
-/* Contents strip: the page's sections as a ruled row of links. */
-.index {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-}
-.index a {
-  display: grid;
-  gap: 4px;
-  padding: 16px 16px 18px;
-  border-left: 1px solid var(--ink);
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.index a:last-child {
-  border-right: 1px solid var(--ink);
-}
-.index b {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.index .label {
-  color: var(--signal-text);
-}
-.index small {
-  color: var(--ink-3);
-  font-size: 13.5px;
-}
-.index a:hover {
-  background: var(--ink);
-  color: var(--paper);
-}
-.index a:hover .label {
-  color: var(--signal);
+  text-align: center;
 }
 
 /* ---------------------------------- parts ---------------------------------- */
@@ -1990,7 +1982,7 @@ button {
 }
 .datasheet th {
   padding: 0 12px 10px 0;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
   color: var(--ink-3);
   text-align: left;
 }
@@ -2683,15 +2675,6 @@ button {
   .nav__links {
     gap: 18px;
   }
-  .index {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .index a:nth-child(3) {
-    border-right: 1px solid var(--ink);
-  }
-  .index a:nth-child(n + 4) {
-    border-top: 1px solid var(--ink);
-  }
   .process {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -2727,29 +2710,126 @@ button {
   .nav__toggle {
     display: inline-flex;
   }
+  /* The links become a panel that slides in from the right. */
   .nav__links {
-    position: absolute;
-    inset: var(--nav-h) 0 auto;
-    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
     flex-direction: column;
     gap: 0;
-    padding: 0 var(--gutter);
-    border-bottom: 1px solid var(--rule);
+    width: min(86vw, 360px);
+    margin: 0;
+    padding: 0 20px 24px;
+    overflow-y: auto;
+    border-left: 1px solid var(--rule);
     background: var(--paper);
-    font-size: 13px;
+    visibility: hidden;
+    transform: translateX(100%);
+    transition:
+      transform 0.45s var(--ease),
+      visibility 0s linear 0.45s;
   }
   .nav__links.is-open {
-    display: flex;
+    visibility: visible;
+    transform: none;
+    transition: transform 0.45s var(--ease);
   }
-  .nav__links a {
+  .drawer__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--nav-h);
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-3);
+  }
+  .nav__links > a {
     padding: 14px 0;
     border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 30px;
+    font-weight: 800;
+    font-stretch: 78%;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-transform: none;
   }
-  .nav__links a:last-child {
-    border-bottom: 0;
-  }
-  .nav__links a::after {
+  .nav__links > a::after {
     display: none;
+  }
+  .nav__links a.is-active {
+    color: var(--signal-text);
+  }
+  .drawer__head .brand {
+    color: var(--ink);
+    font-family: var(--text-font);
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
+  .drawer__head .brand,
+  .drawer__links a {
+    padding: 0;
+  }
+  .drawer__foot {
+    display: grid;
+    flex: none;
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-family: var(--text-font);
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .drawer__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 0;
+  }
+  .drawer__links a {
+    color: var(--ink-2);
+  }
+  /* The same square dots as the page footer, placed after each link so a wrapped
+     line ends with a dot instead of starting with one. */
+  .drawer__links a::after {
+    content: "";
+    position: static;
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin: 0 10px;
+    vertical-align: middle;
+    background: var(--ink-3);
+    transform: none;
+  }
+  .drawer__links a:last-child::after {
+    display: none;
+  }
+  .nav__scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: rgb(18 18 17 / 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  .nav.is-menu-open .nav__scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .menu-open,
+  .menu-open body {
+    overflow: hidden;
   }
   .nav__actions {
     margin-left: auto;
@@ -2757,42 +2837,27 @@ button {
   .hero__inner::before {
     background-size: calc((100% + var(--gap)) / 4) 100%;
   }
+  /* On phones the headline stays on exactly two lines: the narrowest width of the font,
+     sized so "Ready-to-send reports" (6.75em wide) fills the space inside the indent. */
+  .hero__title {
+    font-size: calc((100vw - 36px) / 6.75);
+    font-stretch: 62%;
+    white-space: nowrap;
+  }
+  /* On phones only the info row and the paragraph keep the 10px indent; the headline
+     and buttons start on the first grid line. */
+  .hero__title,
+  .hero__cta {
+    padding-left: 0;
+  }
   .meta {
     row-gap: 14px;
   }
   .meta div {
     grid-column: span 6;
   }
-  .hero__lead,
-  .hero__cta,
-  .meta div {
-    padding-left: 0;
-  }
-  .hero__inner::before {
-    display: none;
-  }
-  .hero__cta .btn {
-    flex: 1 1 auto;
-  }
-  .index {
-    grid-template-columns: 1fr;
-    width: auto;
-    margin-inline: 0;
-    border-bottom: 0;
-  }
-  .index a {
-    grid-template-columns: 40px 1fr;
-    align-items: baseline;
-    padding: 14px var(--gutter);
-    border: 0;
-    border-bottom: 1px solid var(--ink);
-  }
-  .index a:nth-child(n) {
-    border-top: 0;
-    border-right: 0;
-  }
-  .index small {
-    grid-column: 2;
+  .hero__cta {
+    justify-self: stretch;
   }
   .part h2,
   .part__text {
@@ -2856,7 +2921,7 @@ button {
     border-bottom: 1px solid var(--rule);
   }
   .datasheet tbody tr:first-child {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--rule);
   }
   .datasheet td {
     width: auto !important;
@@ -2890,7 +2955,11 @@ button {
   }
   .footer__inner {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    text-align: center;
+  }
+  .footer__links {
+    justify-content: center;
   }
   .footer__links a + a::before {
     margin: 0 10px;

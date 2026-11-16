@@ -75,12 +75,38 @@
           <span>Intalix Studio</span>
         </a>
         <nav class="nav__links" id="nav-links" aria-label="Main">
+          <div class="drawer__head">
+            <a class="brand" href="/" aria-label="Intalix Studio home">
+              <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="24" height="24" fill="var(--accent)" />
+                <rect x="6" y="12" width="3" height="6" fill="#160900" />
+                <rect x="10.5" y="8" width="3" height="10" fill="#160900" />
+                <rect x="15" y="5" width="3" height="13" fill="#160900" />
+              </svg>
+              <span>Intalix Studio</span>
+            </a>
+            <button class="drawer__close" type="button" data-menu-close>
+              <span class="sr-only">Close menu</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+            </button>
+          </div>
           <a href="/#builder">Query Builder</a>
           <a href="/#sql">SQL Editor</a>
           <a href="/#reports">Reports</a>
           <a href="/#security">Security</a>
           <a href="/#faq">FAQ</a>
+          <div class="drawer__foot">
+            <div class="drawer__links">
+              <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=work.sudip16@gmail.com" target="_blank" rel="noopener">Email us</a>
+              <a href="/terms/">Terms and Conditions</a>
+              <a href="/privacy/">Privacy Policy</a>
+              <a href="/disclaimer/">Disclaimer</a>
+              <a href="/sitemap.xml">Sitemap</a>
+            </div>
+            <p>© <span data-year>2026</span> Intalix Studio. All rights reserved.</p>
+          </div>
         </nav>
+        <div class="nav__scrim" data-menu-close aria-hidden="true"></div>
         <div class="nav__actions">
           <a class="btn btn--primary btn--sm" href="/#download" data-download>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
@@ -283,7 +309,7 @@
 
     <footer class="footer">
       <div class="footer__inner container">
-        <p>© <span id="year">2026</span> Intalix Studio. All rights reserved.</p>
+        <p>© <span id="year" data-year>2026</span> Intalix Studio. All rights reserved.</p>
         <nav class="footer__links" aria-label="Footer">
           <a
             href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=work.sudip16@gmail.com"
