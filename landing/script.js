@@ -729,7 +729,7 @@ for (const id of sectionLinks.keys()) {
 }
 
 /* Items that share a parent come in one after another. */
-for (const parent of document.querySelectorAll(".hero__copy, .points, .trust, .faq")) {
+for (const parent of document.querySelectorAll(".specs")) {
   [...parent.children].forEach((child, i) => child.style.setProperty("--d", String(i)));
 }
 
@@ -758,10 +758,8 @@ const revealer = new IntersectionObserver(
   },
   { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
 );
-// The hero film rises in just after the headline and buttons.
-document.querySelector(".hero .film")?.style.setProperty("--d", "5");
 
-// The hero comes in as the page loads, film included, even if only part of it is on screen.
+// The hero comes in as the page loads; everything else as it scrolls into view.
 for (const el of document.querySelectorAll(".reveal")) {
   if (el.closest(".hero")) requestAnimationFrame(() => el.classList.add("is-in"));
   else revealer.observe(el);

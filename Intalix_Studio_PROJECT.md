@@ -1708,17 +1708,26 @@ this section wins.
     build step, no framework): `index.html`, `styles.css`, `script.js`,
     `assets/` (favicon and icon from `src-tauri/icons`), `robots.txt`.
     Not part of the app build.
--   Look: the app's dark theme and orange accent, Inter and JetBrains
-    Mono, sharp corners everywhere, hairline borders, thin 32 px buttons.
--   Sections (2026-11-15, reworked): hero with the **Query Builder
-    film**; a two-row feature ticker; **SQL Editor** section with its own
-    film and three short points; Reports (an animated five-step flow from
-    PostgreSQL to PDF + Excel, floating PDF and Excel documents, counters);
-    security; FAQ (answers slide open and closed, one at a time); a final
-    call to action, centred with no box: the headline, Download and
-    "Watch the demo", facts (Windows 10 and 11, version 0.1.0,
-    read-only), over a still, soft orange glow on a faint grid. Less text, more motion; every
-    claim matches what the app does.
+-   Look (redesigned 2026-11-16, "Swiss / technical"): a warm paper page
+    (`#f4f3ef`) on a strict 12-column grid, black ink, one signal orange,
+    hairline rules, square corners. Archivo (condensed 72-80 % for display
+    headlines) and IBM Plex Mono for labels. No glows, gradients, beams,
+    shimmer, ticker or count-ups. The films keep the app's dark tokens and
+    Inter / JetBrains Mono, scoped to `.film`, so they look like the app.
+-   Sections: hero (datasheet row: product, database, platform, release;
+    "Ready-to-send reports / from your data." (database-agnostic; more databases are planned) over visible column hairlines; lead,
+    Download and "See it work"; a ruled contents strip linking 01-05);
+    numbered parts, each with a ruled head (mono label, condensed h2, short
+    text): **01 Query Builder** (film, "Fig. 1" caption, three facts),
+    **02 SQL Editor** (film, "Fig. 2", three facts), **03 Reports** (ruled
+    five-step strip, a datasheet table: PDF 25,000 rows, Excel 1,000,000
+    rows, 6 built-in templates, history; static Excel sheet and PDF page),
+    **04 Security** (a large orange "0 writes" and a four-row facts table),
+    **05 FAQ** (ruled list, + turns to ×); an orange **Download** band
+    like a poster (spec row; the word "Download" set huge across the
+    width with a down arrow, the whole word a download link; a line of
+    text and a black button); a one-line footer
+    strip. Every claim matches the app.
 -   **Product films** (`script.js`, class `Film`): scripted demos on a
     miniature app screen built at 1080 × 640 and scaled to fit. A cursor
     moves, drags and clicks; a chapter bar under each film fills like a
@@ -1730,13 +1739,11 @@ this section wins.
     "Valid · 3 columns"; pick the range in the app's calendar (From → 1,
     To → 31, range highlighted), Run, Report in landscape, Generate. The
     finished dialog closes about a second after the files appear and the
-    film restarts shortly after. The hero film shows with the hero on page load. Films start
+    film restarts shortly after. Films start
     once at least half of them is on screen (or they fill most of a short
     screen), stop when scrolled fully away or when the tab is hidden, loop, and have a Replay button. With "reduce
     motion" they show their finished state.
--   Motion elsewhere: scroll reveals, light beams in the hero, shimmering
-    headline accent, ticker, flow nodes lighting up in turn with a light
-    travelling along the connectors, floating documents, count-up numbers.
+-   Motion elsewhere: only quiet scroll reveals and the FAQ slide.
 -   SEO: title and description, Open Graph and Twitter tags,
     `SoftwareApplication` and `FAQPage` structured data, one h1 and an
     ordered heading outline, real text (illustrations are labelled
@@ -1750,9 +1757,10 @@ this section wins.
     cookies or analytics, fonts come from Google Fonts). Contact:
     work.sudip16@gmail.com; governing law: India. Have the texts reviewed
     before publishing.
--   **Footer:** the bottom line has © on the left and Terms and
-    Conditions · Privacy Policy · Disclaimer · Sitemap on the right, on
-    every page.
+-   **Footer (2026-11-16):** one strip on every page: "© year Intalix
+    Studio. All rights reserved." on the left; "Email us"
+    (opens Gmail compose to work.sudip16@gmail.com in a new tab) · Terms and
+    Conditions · Privacy Policy · Disclaimer · Sitemap on the right.
 -   **Sitemap:** `sitemap.xml` (home 1.0 monthly, legal pages 0.3 yearly,
     lastmod 2026-11-15) and a `Sitemap:` line in `robots.txt`.
 -   **Domain:** https://studio.intalix.in, used in the sitemap,
