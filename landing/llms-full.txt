@@ -1,131 +1,109 @@
-# Intalix Studio - Full Technical & Product Reference
+# Intalix Studio - Full Product Reference
 
-> This document provides complete product, architectural, and operational reference for Intalix Studio, formatted for Large Language Models, AI Answer Engines, and autonomous agents.
+> Complete product and operational reference for Intalix Studio, written for Large Language Models, AI answer engines and agents.
 
 ---
 
 ## 1. Product Overview
 
-- **Product Name:** Intalix Studio
-- **Tagline:** PostgreSQL reports without the busywork
-- **Category:** Database Reporting & Business Analytics Desktop Studio
-- **Platform:** Windows 10 (64-bit), Windows 11 (64-bit)
-- **Primary Database:** PostgreSQL 12 through 17+
-- **Application Model:** Local-first, single-user desktop application
-- **Technology Stack:** Rust + Tauri 2 (core desktop backend and database communication), React 19, TypeScript, Tailwind CSS, CodeMirror
-- **Primary Deliverables:** Polished PDF reports, formatted Microsoft Excel spreadsheets (XLSX), and raw CSV data exports
+- **Product name:** Intalix Studio
+- **Tagline:** Ready-to-send reports from your data
+- **Category:** Database reporting platform (desktop software)
+- **Availability:** Currently available for Windows 10 and 11 (64-bit)
+- **Supported databases:** PostgreSQL today. Support for more databases is planned.
+- **Application model:** Local-first, single-user desktop application
+- **Technology:** Rust + Tauri 2 backend, React + TypeScript frontend
+- **Outputs:** PDF reports and Excel (XLSX) workbooks
+- **Version:** 0.1.0
 
-Intalix Studio is built specifically for turning PostgreSQL data into presentation-ready business reports. Unlike generic database administration tools (such as pgAdmin or DBeaver) that focus on schema migrations and database management, Intalix Studio focuses on the reporting lifecycle: connecting securely, building or authoring queries, customizing visual templates, previewing results, and exporting clean PDF or Excel reports in seconds.
-
----
-
-## 2. Core Workflows & Capabilities
-
-### 2.1. No-Code Query Builder
-The visual Query Builder allows technical and non-technical team members to create complex relational queries without hand-writing SQL.
-
-- **Canvas & Table Cards:** Drag and drop tables from the database catalog onto an infinite visual canvas.
-- **Automatic Joins:** When related tables are dropped onto the canvas, Intalix Studio automatically discovers foreign key constraints linking them and creates the join lines and conditions.
-- **Column Selection & Renaming:** Tick individual columns to include in the report; assign clean business headings (aliases) with one click.
-- **Aggregations & Grouping:** Apply standard aggregates (`Sum`, `Count`, `Average`, `Min`, `Max`) directly on column cards. Grouping by dimension columns is handled automatically in the underlying generated query.
-- **Interactive Filtering:** Filter on text, numbers, booleans, dates, and timestamps. For dates, choose from `is on`, `is before`, `is after`, and `is between` with an interactive month calendar picker.
-- **Sort Orders:** Sort by single or multiple output columns, ascending (A → Z, earliest first) or descending (Z → A, largest/latest first).
-
-### 2.2. SQL Editor with Filter Variables
-For developers, data engineers, and analysts who prefer writing raw SQL, Intalix Studio provides an intelligent SQL authoring environment.
-
-- **PostgreSQL Autocomplete:** Suggestions for schemas, table names, column names, and PostgreSQL functions (e.g. `count`, `sum`, `avg`, `coalesce`, `date_trunc`, `to_char`, `round`).
-- **Live Query Checking:** Queries are validated against the PostgreSQL engine before execution to detect syntax errors or missing columns.
-- **Filter Variables (`{{variable}}` Syntax):** Embed variables inside SQL statements using double curly braces (e.g. `WHERE order_date BETWEEN {{period.from}} AND {{period.to}}` or `WHERE region = {{region}}`).
-- **Dynamic Variable UI:** Intalix Studio automatically parses variables and generates clean UI controls in a side panel (such as date range pickers with calendar popovers, dropdown lists populated from column values, and number/text inputs). This allows non-technical team members to run and rerun approved reports with new parameters without altering the SQL.
-
-### 2.3. Report Designer & Presentation Engine
-Intalix Studio bridges the gap between raw query output and executive-ready documents.
-
-- **Built-in Professional Templates:**
-  - **Corporate:** Authoritative design with navy header bands, crisp serif/sans typography, and formal column formatting.
-  - **Modern:** Clean, high-contrast design with brand-tinted accent bands and contemporary grid spacing.
-  - **Ledger:** Classic accounting aesthetic with subtle muted lines, dark green accents, and enhanced tabular readability.
-  - **Minimal:** Stark monochrome layout ideal for high-density tabular printouts and archival documentation.
-- **Branding & Logos:** Add your organization’s logo and custom accent colors to report headers.
-- **Orientation & Page Budgets:** Switch seamlessly between Portrait and Landscape orientations. The layout engine automatically calculates column widths, handles text wrapping, repeats table headers across pages, and includes footer metadata ("Page X of Y", run date, confidentiality markers).
-- **Number & Currency Formatting:** Native support for international formatting (e.g. US/European millions and billions) as well as Indian numbering systems (e.g. Lakhs `₹ 1,00,000` and Crores `₹ 1,00,00,000`).
-
-### 2.4. Export Capabilities
-- **PDF Export:** High-performance vector PDF rendering that respects strict page budgets, avoids clipping, renders sharp typography, and formats tables up to 25,000 rows.
-- **Excel Export (.xlsx):** Native Office Open XML generation preserving real numbers and calendar dates (rather than plain text strings), enabling immediate formula analysis and pivot table creation in Excel. Supports up to 1,000,000 rows.
-- **CSV Export:** Fast, streaming comma-separated values for data pipelines and interoperability.
+Intalix Studio is a reporting platform for databases. Unlike database administration tools such as pgAdmin or DBeaver, which focus on managing schemas and servers, Intalix Studio focuses on the reporting workflow: connect, build or write a query, add filters, choose a template, preview, and export a finished PDF or Excel report. It is designed to work across database engines; PostgreSQL is the first one supported.
 
 ---
 
-## 3. Security, Safety, and Privacy Guarantees
+## 2. Core Workflows
 
-Security and data privacy are core architectural requirements of Intalix Studio:
+### 2.1 No-Code Query Builder
+- **Canvas:** Drag tables from the database onto a canvas.
+- **Automatic joins:** Related tables are joined automatically using their foreign keys, drawn column to column.
+- **Columns:** Tick the columns to include and give them readable headings.
+- **Totals:** Sum, Count, Count distinct, Average, Min and Max, with grouping handled automatically.
+- **Filters:** Filter on text, numbers and dates, including date ranges picked from a calendar, and lists filled with the real values in a column.
+- **Sorting:** Sort by one or more output columns.
 
-1. **Strict Read-Only Enforcement:**
-   - Every query runs inside a PostgreSQL read-only transaction (`SET TRANSACTION READ ONLY`).
-   - The query compiler inspects Abstract Syntax Trees (AST) and blocks any data-modifying or schema-altering SQL statements, including `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, and administrative functions.
-2. **Local-First Architecture:**
-   - The software runs locally on the user's desktop.
-   - Database queries run directly from the desktop to the configured PostgreSQL host via standard TCP/TLS sockets.
-   - Query results and generated reports stay on the user's computer. No data is ever sent to Intalix servers or third-party clouds.
-3. **Windows Credential Manager Integration:**
-   - Database passwords are never written to plain-text configuration files, JSON stores, or source code.
-   - Passwords are encrypted using Windows Data Protection API (DPAPI) and stored in Windows Credential Manager.
-4. **No Telemetry or Tracking in the Desktop App:**
-   - The application does not collect user analytics, database queries, connection strings, or row data.
-   - Does not require cloud login, license validation servers, or periodic online check-ins.
+### 2.2 SQL Editor with Filter Variables
+- **Autocomplete:** Suggestions for tables, columns and database functions as you type.
+- **Checks:** Problems are underlined as you type, and the database validates the query before it runs.
+- **Filter variables:** Write `{{name}}` in the SQL (for example `WHERE order_date BETWEEN {{period.from}} AND {{period.to}}`). Each variable becomes a filter control, so people can rerun a report with new dates or values without editing the SQL.
 
----
+### 2.3 Report Templates
+- **Six built-in templates:** Corporate, Modern, Minimal, Executive, Finance Ledger and Print Friendly. You can copy and customise them.
+- **Branding:** Add your logo and colours.
+- **Layout:** Portrait or landscape. Wide tables are fitted to the page; headers and page numbers are added.
+- **Numbers:** Indian (lakh/crore) and international number formats.
+- **Live preview** while editing a template and before exporting.
 
-## 4. System Requirements & Compatibility
-
-- **Operating System:** Windows 10 (version 1809 or higher, 64-bit), Windows 11 (64-bit).
-- **Database Engine:** PostgreSQL 12, 13, 14, 15, 16, 17, and compatible PostgreSQL forks/services:
-  - Amazon Relational Database Service (RDS) & Aurora PostgreSQL
-  - Google Cloud SQL for PostgreSQL
-  - Microsoft Azure Database for PostgreSQL
-  - Supabase
-  - Neon Serverless Postgres
-  - TimescaleDB
-  - Self-hosted or on-premises PostgreSQL instances
-- **Network & TLS:** Direct network access to port 5432 (or custom port). Full support for TLS/SSL connection modes (`disable`, `prefer`, `require`).
+### 2.4 Export and History
+- **PDF:** Up to 25,000 rows per report.
+- **Excel (XLSX):** Up to 1,000,000 rows, with real numbers and dates and working totals.
+- **History:** Every generated report is saved with its query and filters, ready to run again.
 
 ---
 
-## 5. Frequently Asked Questions (FAQ)
+## 3. Security and Privacy
+
+1. **Read-only by design:** Only a single read statement is accepted per query, and every query runs inside a read-only transaction. Nothing can be inserted, updated or deleted.
+2. **Values are parameters:** Filter values are sent separately from the SQL, so a value can never change the query.
+3. **Local-first:** The app connects directly from your computer to your database. Query results and reports stay on your computer; reports are files saved where you choose.
+4. **Passwords:** Stored in Windows Credential Manager, never in a settings file.
+5. **No account, no telemetry:** The desktop app does not collect usage data, queries or results.
+
+---
+
+## 4. Compatibility
+
+- **Operating system:** Currently Windows 10 and 11 (64-bit).
+- **Databases today:** PostgreSQL, self-hosted or managed services that speak the PostgreSQL protocol.
+- **Planned:** Support for additional database engines.
+- **Connection security:** SSL modes disable, prefer, require, verify-ca and verify-full.
+
+---
+
+## 5. Frequently Asked Questions
 
 ### What is Intalix Studio?
-Intalix Studio is a Windows desktop application designed to query PostgreSQL databases and export clean, branded PDF and Excel reports. It includes a visual Query Builder, a SQL Editor with parameter variables, and pre-built professional report templates.
+A database reporting platform. It turns database queries into ready-to-send PDF and Excel reports, with a no-code Query Builder, a SQL Editor with filter variables, and report templates.
 
-### Does Intalix Studio require an internet connection?
-No. Intalix Studio is a fully local desktop application. It only requires network connectivity to your PostgreSQL database (whether local, on your private network, or hosted in the cloud).
+### Which databases does Intalix Studio support?
+PostgreSQL today. Support for more databases is planned.
 
-### Can Intalix Studio modify or corrupt database data?
-No. Intalix Studio operates in read-only mode. All queries execute inside read-only transactions, and destructive statements like `INSERT`, `UPDATE`, `DELETE`, or `DROP` are prohibited.
+### Do I need to know SQL?
+No. The Query Builder lets you drag tables, join them automatically, choose columns, add totals and filters, and it writes the SQL for you. The SQL Editor is there for people who prefer writing SQL.
 
-### Does Intalix Studio send database data to external servers?
-No. Your database credentials, queries, schema metadata, and query results never leave your computer. Generated PDF and Excel files are stored locally wherever you choose to save them.
+### Can Intalix Studio change or delete my data?
+No. Every query runs in a read-only transaction and only single read statements are accepted.
 
-### How does Intalix Studio store database passwords?
-Passwords are saved securely in the Windows Credential Manager using Windows DPAPI encryption. They are never saved in plain text.
+### Does my data leave my computer?
+No. The app connects straight from your computer to your database, and reports are files saved where you choose.
 
-### Can non-technical users use Intalix Studio?
-Yes. The Query Builder lets users drag tables, join them automatically, pick columns, apply totals (Sum, Count, Average), and filter without writing SQL. Furthermore, SQL authors can create queries with `{{filter}}` variables so team members can run reports simply by picking dates or choosing values from a dropdown.
+### Where are database passwords stored?
+In Windows Credential Manager, the secure store built into Windows.
+
+### Which report formats can I export?
+PDF (up to 25,000 rows) and Excel (up to 1,000,000 rows), one or both at once.
 
 ### How does Intalix Studio compare to pgAdmin or DBeaver?
-pgAdmin and DBeaver are database administration tools designed for DBAs (managing tables, indexes, backups, and user permissions). Intalix Studio is reporting-first: it focuses on turning query results into formatted, executive-ready PDF and Excel reports with customizable templates and safe read-only queries.
+Those are database administration tools. Intalix Studio is reporting-first: it turns query results into formatted PDF and Excel reports with templates, filters and history, using read-only queries.
 
-### How does Intalix Studio compare to BI tools like Metabase, Tableau, or Power BI?
-Traditional BI tools require complex server setups, multi-tenant user administration, cloud subscriptions, or ongoing maintenance. Intalix Studio is a lightweight desktop app that connects directly to PostgreSQL and exports reports on demand without infrastructure overhead.
+### How does Intalix Studio compare to BI tools like Metabase, Tableau or Power BI?
+BI tools usually need a server, user administration or a subscription. Intalix Studio is a desktop app that connects directly to your database and produces reports on demand, with no infrastructure to run.
 
 ---
 
-## 6. Official Resources & Contact
+## 6. Official Resources
 
-- **Website:** [https://studio.intalix.in/](https://studio.intalix.in/)
-- **Short LLM Context:** [https://studio.intalix.in/llms.txt](https://studio.intalix.in/llms.txt)
-- **Privacy Policy:** [https://studio.intalix.in/privacy/](https://studio.intalix.in/privacy/)
-- **Terms of Service:** [https://studio.intalix.in/terms/](https://studio.intalix.in/terms/)
-- **Legal Disclaimer:** [https://studio.intalix.in/disclaimer/](https://studio.intalix.in/disclaimer/)
+- **Website:** https://studio.intalix.in/
+- **Short LLM context:** https://studio.intalix.in/llms.txt
+- **Privacy Policy:** https://studio.intalix.in/privacy/
+- **Terms and Conditions:** https://studio.intalix.in/terms/
+- **Disclaimer:** https://studio.intalix.in/disclaimer/
 - **Company:** Intalix
