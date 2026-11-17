@@ -9,6 +9,7 @@ AddDefaultCharset UTF-8
 AddType text/plain;charset=UTF-8 .txt
 AddType text/markdown;charset=UTF-8 .md
 AddType image/svg+xml .svg
+AddType image/x-icon .ico
 AddType font/woff2 .woff2
 
 <IfModule mod_rewrite.c>
@@ -58,6 +59,7 @@ AddType font/woff2 .woff2
   ExpiresByType text/css "access plus 1 week"
   ExpiresByType application/javascript "access plus 1 week"
   ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/x-icon "access plus 1 month"
   ExpiresByType image/svg+xml "access plus 1 month"
   ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>

@@ -34,17 +34,22 @@
       property="og:description"
       content="A desktop reporting platform for your database: drag tables or write SQL, add filters, pick a template and export PDF and Excel. PostgreSQL today, more databases coming. Read-only and local."
     />
-    <meta property="og:image" content="https://studio.intalix.in/assets/icon-256.png" />
+    <meta property="og:image" content="https://studio.intalix.in/assets/icon-512.png" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Intalix Studio - Professional Reports Straight From Your Data" />
     <meta
       name="twitter:description"
       content="A database reporting platform that turns queries into ready-to-send PDF and Excel reports. PostgreSQL today, more databases coming."
     />
-    <meta name="twitter:image" content="https://studio.intalix.in/assets/icon-256.png" />
+    <meta name="twitter:image" content="https://studio.intalix.in/assets/icon-512.png" />
 
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
-    <link rel="apple-touch-icon" href="/assets/icon-256.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/icon-48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/assets/icon-192.png" />
+    <meta name="application-name" content="Intalix Studio" />
+    <meta name="apple-mobile-web-app-title" content="Intalix Studio" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -104,24 +109,30 @@
       {
         "@context": "https://schema.org",
         "@type": "WebSite",
+        "@id": "https://studio.intalix.in/#website",
         "name": "Intalix Studio",
+        "alternateName": ["Intalix", "studio.intalix.in"],
         "url": "https://studio.intalix.in/",
         "description": "Intalix Studio - a database reporting platform for PDF and Excel reports. PostgreSQL today, more databases coming.",
-        "publisher": {
-          "@type": "Organization",
-          "name": "Intalix",
-          "url": "https://studio.intalix.in/",
-          "logo": "https://studio.intalix.in/assets/icon-256.png"
-        }
+        "inLanguage": "en",
+        "publisher": { "@id": "https://studio.intalix.in/#organization" }
       }
     </script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "Organization",
-        "name": "Intalix",
+        "@id": "https://studio.intalix.in/#organization",
+        "name": "Intalix Studio",
+        "alternateName": "Intalix",
         "url": "https://studio.intalix.in/",
-        "logo": "https://studio.intalix.in/assets/icon-256.png"
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://studio.intalix.in/assets/icon-512.png",
+          "width": 512,
+          "height": 512
+        },
+        "email": "intalix2025@gmail.com"
       }
     </script>
     <script type="application/ld+json">
