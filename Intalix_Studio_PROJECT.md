@@ -1762,11 +1762,11 @@ this section wins.
     an "In short" box on Terms and Privacy). The text matches what the app
     does (local storage, Credential Manager, no telemetry; the site has no
     cookies or analytics, fonts come from Google Fonts). Contact:
-    work.sudip16@gmail.com; governing law: India. Have the texts reviewed
+    intalix2025@gmail.com; governing law: India. Have the texts reviewed
     before publishing.
 -   **Footer (2026-11-16):** one strip on every page: "© year Intalix
     Studio. All rights reserved." on the left; "Email us"
-    (opens Gmail compose to work.sudip16@gmail.com in a new tab) · Terms and
+    (opens Gmail compose to intalix2025@gmail.com in a new tab) · Terms and
     Conditions · Privacy Policy · Disclaimer · Sitemap on the right.
 -   **Sitemap:** `sitemap.xml` (home 1.0 monthly, legal pages 0.3 yearly,
     lastmod 2026-11-15) and a `Sitemap:` line in `robots.txt`.
