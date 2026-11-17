@@ -54,6 +54,7 @@ pub fn run() {
                 jobs: Jobs::default(),
                 catalogs: Default::default(),
                 previews: Default::default(),
+                pending_host_keys: Default::default(),
             });
             // Report fonts load in the background, ready for the first preview.
             std::thread::spawn(report::pdf::warm_up);
@@ -68,6 +69,8 @@ pub fn run() {
             commands::connections_test,
             commands::connections_save,
             commands::connections_delete,
+            commands::ssh_trust_host_key,
+            commands::ssh_pick_key_file,
             commands::connections_disconnect,
             commands::schema_database,
             commands::schema_list,

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ENVIRONMENTS, SSL_MODES, type ConnectionDraft, type ConnectionProfile, type SslMode } from "@/services/client";
+import {
+  ENVIRONMENTS,
+  SSH_AUTH_METHODS,
+  SSL_MODES,
+  type ConnectionDraft,
+  type ConnectionProfile,
+  type SslMode,
+} from "@/services/client";
 
 // PostgreSQL truncates identifiers longer than 63 bytes (NAMEDATALEN - 1).
 const PG_IDENTIFIER_MAX = 63;
@@ -11,6 +18,34 @@ const wholeNumber = (label: string, min: number, max: number) =>
     .min(min, `Must be at least ${min}`)
     .max(max, `Must be at most ${max}`);
 
+const HOST_PATTERN = /^[A-Za-z0-9._\-:[\]]+$/;
+
+/**
+ * SSH tunnel fields. They are only checked when the tunnel is on, so a half-filled, switched-off
+ * section never blocks saving.
+ */
+const sshSchema = z
+  .object({
+    enabled: z.boolean(),
+    host: z.string().trim().max(253, "Host names are limited to 253 characters"),
+    // NaN when the field is cleared; checked below only when the tunnel is on.
+    port: z.union([z.number(), z.nan()]),
+    username: z.string().trim().max(64, "Keep the SSH user under 64 characters"),
+    auth: z.enum(SSH_AUTH_METHODS),
+    keyPath: z.string().trim().max(1024, "Path is too long"),
+    secret: z.string().max(1024, "Too long"),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.enabled) return;
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (!v.host) issue("host", "Enter the SSH server host name or IP address");
+    else if (!HOST_PATTERN.test(v.host)) issue("host", "Use only letters, digits, dots, hyphens, or an IPv6 address");
+    if (!Number.isInteger(v.port) || v.port < 1 || v.port > 65535) issue("port", "Enter a port from 1 to 65535");
+    if (!v.username) issue("username", "Enter the SSH user");
+    else if (/\s/.test(v.username)) issue("username", "The SSH user cannot contain spaces");
+    if (v.auth === "key" && !v.keyPath) issue("keyPath", "Choose your private key file");
+  });
+
 export const connectionSchema = z.object({
   name: z.string().trim().min(1, "Give this connection a name").max(80, "Keep the name under 80 characters"),
   environment: z.enum(ENVIRONMENTS),
@@ -19,7 +54,7 @@ export const connectionSchema = z.object({
     .trim()
     .min(1, "Enter the server host name or IP address")
     .max(253, "Host names are limited to 253 characters")
-    .regex(/^[A-Za-z0-9._\-:[\]]+$/, "Use only letters, digits, dots, hyphens, or an IPv6 address"),
+    .regex(HOST_PATTERN, "Use only letters, digits, dots, hyphens, or an IPv6 address"),
   port: wholeNumber("a port", 1, 65535),
   database: z
     .string()
@@ -39,6 +74,7 @@ export const connectionSchema = z.object({
   queryTimeoutSecs: wholeNumber("a timeout", 1, 3600),
   maxConnections: wholeNumber("a limit", 1, 20),
   applicationName: z.string().trim().max(PG_IDENTIFIER_MAX, `Limited to ${PG_IDENTIFIER_MAX} characters`),
+  ssh: sshSchema,
 }) satisfies z.ZodType<ConnectionDraft>;
 
 export type ConnectionFormValues = z.infer<typeof connectionSchema>;
@@ -58,10 +94,11 @@ export const DEFAULT_VALUES: ConnectionFormValues = {
   queryTimeoutSecs: 120,
   maxConnections: 4,
   applicationName: "Intalix Studio",
+  ssh: { enabled: false, host: "", port: 22, username: "", auth: "key", keyPath: "", secret: "" },
 };
 
 /** Fields whose change makes a previous connection test result stale. */
-export const CONNECTION_FIELDS = new Set<keyof ConnectionFormValues>([
+export const CONNECTION_FIELDS = new Set<string>([
   "host",
   "port",
   "database",
@@ -70,6 +107,13 @@ export const CONNECTION_FIELDS = new Set<keyof ConnectionFormValues>([
   "sslMode",
   "caCertPath",
   "connectTimeoutSecs",
+  "ssh.enabled",
+  "ssh.host",
+  "ssh.port",
+  "ssh.username",
+  "ssh.auth",
+  "ssh.keyPath",
+  "ssh.secret",
 ]);
 
 export function profileToValues(p: ConnectionProfile): ConnectionFormValues {
@@ -88,6 +132,15 @@ export function profileToValues(p: ConnectionProfile): ConnectionFormValues {
     queryTimeoutSecs: p.queryTimeoutSecs,
     maxConnections: p.maxConnections,
     applicationName: p.applicationName,
+    ssh: {
+      enabled: p.ssh.enabled,
+      host: p.ssh.host,
+      port: p.ssh.port,
+      username: p.ssh.username,
+      auth: p.ssh.auth,
+      keyPath: p.ssh.keyPath,
+      secret: "",
+    },
   };
 }
 

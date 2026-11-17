@@ -1786,6 +1786,58 @@ this section wins.
     download is coming. Still to add: a social preview image
     (`og:image`).
 
+### 24.3.7 SSH tunnels (2026-11-16)
+
+-   **Form:** a new "SSH tunnel" section after Server, with one
+    checkbox "Connect through SSH". When on: SSH host and port
+    (default 22), SSH user, "Sign in with" Private key | Password. Key:
+    the key file path with a Browse button (Windows file dialog, opens in
+    `%USERPROFILE%\.ssh`) and an optional passphrase. Password: the SSH
+    password. The database host and port in Server are then reached
+    from the SSH server (often `localhost`). Fields are only validated
+    while the tunnel is on.
+-   **Key formats:** OpenSSH, PEM and PuTTY `.ppk` private keys
+    (Ed25519, ECDSA, RSA with SHA-2 signatures), with or without a
+    passphrase. SSH agents (Pageant, OpenSSH agent) are not used.
+-   **Host keys, ask once then pin:** the first test against an SSH
+    server stops and shows a "Trust this SSH server?" dialog with the
+    server, key type and SHA256 fingerprint. "Trust and connect" saves
+    the key (table `ssh_host_keys`, per host and port, like OpenSSH
+    known_hosts) and repeats the test or save. If the server ever
+    presents a different key, the connection is refused
+    (`ssh_host_key_changed`); the dialog shows the old and new
+    fingerprints and the key can only be replaced after ticking "My
+    administrator confirmed this new key". The backend only accepts the
+    exact key it showed (matched by fingerprint), never a key sent by
+    the UI.
+-   **No local port:** the PostgreSQL connection runs inside an SSH
+    `direct-tcpip` channel as an in-memory stream; nothing listens on
+    localhost. Database TLS still runs end to end through the tunnel and
+    is verified against the database host name.
+-   **Everything goes through the tunnel:** Test, the connection pool,
+    and query cancel (PostgreSQL's cancel request opens its own channel).
+-   **Robustness:** one SSH session per connection is shared by all its
+    pooled database connections (one channel each). Keepalives every
+    15 s (3 missed = dead); a dead session is reopened once,
+    transparently, on the next connection. Every step has the connect
+    timeout; tunnel errors reach the UI with their real cause (SSH
+    unreachable, sign-in rejected, forwarding refused, key problems).
+-   **Secrets:** the SSH password or key passphrase is a second
+    Credential Manager entry (`ssh:<profile id>`) and follows "Remember
+    password"; otherwise it stays in memory for the session. Key files
+    are read into a wiped-on-drop secret, at most 256 KB. Nothing secret
+    is stored in SQLite or logged.
+-   **New error categories:** `ssh_failed`, `ssh_auth_failed`,
+    `ssh_host_key_unknown`, `ssh_host_key_changed`.
+-   **Library:** `russh` 0.65 (pure Rust) with the `ring` crypto
+    provider, the same one TLS uses, so no extra native build tools.
+-   **Tests:** an in-process SSH server (`pg::ssh::testing`) checks
+    first-contact prompts, changed-key refusal, wrong password and wrong
+    key, data through the tunnel, one shared session, reconnect after
+    the session drops, and unreachable targets. With `INTALIX_TEST_PG`
+    set, an integration test also runs the connection test, pooled
+    queries and a cancel through the tunnel to the real database.
+
 ### 24.4 Notes for the backend
 
 -   Query results use a typed cell model (`Cell` in
@@ -1834,6 +1886,7 @@ src-tauri/src/
 │   └── variables.rs variable definitions, value validation, {{x}} → $n compilation
 └── pg/
     ├── connect.rs   driver config, connection test, per-connection bounded pools
+    ├── ssh.rs       SSH tunnels: pinned host keys, key/password sign-in, in-memory forwarding
     ├── tls.rs       libpq-equivalent SSL modes; Windows trust store or CA file
     ├── policy.rs    lexer-based read-only statement policy
     ├── query.rs     READ ONLY execution, timeouts, batched fetch, row and memory limits
@@ -1851,6 +1904,9 @@ Key properties:
 -   **Secrets:** passwords live in Windows Credential Manager (Local
     persistence, no roaming) or in memory for the session; never in
     SQLite, logs, errors or UI responses.
+-   **SSH tunnels:** optional per connection; host keys pinned after
+    the user confirms the fingerprint, no local port, test, pool and
+    cancel all go through the tunnel (see 24.3.7).
 -   **TLS:** `verify-full` and `verify-ca` fail closed; `prefer` and
     `require` match libpq (encrypt without verification) and the UI
     warns about them.

@@ -6,6 +6,7 @@ pub mod errors;
 pub mod introspect;
 pub mod policy;
 pub mod query;
+pub mod ssh;
 pub mod tls;
 pub mod variables;
 

@@ -72,6 +72,103 @@ impl SslMode {
     }
 }
 
+/// How Intalix signs in to an SSH server.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SshAuthMethod {
+    /// A private key file (OpenSSH, PEM or PuTTY .ppk), optionally protected by a passphrase.
+    #[default]
+    Key,
+    Password,
+}
+
+impl SshAuthMethod {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Key => "key",
+            Self::Password => "password",
+        }
+    }
+
+    pub fn parse(value: &str) -> AppResult<Self> {
+        match value {
+            "key" => Ok(Self::Key),
+            "password" => Ok(Self::Password),
+            other => Err(AppError::invalid(format!(
+                "Unknown SSH sign-in method \"{other}\"."
+            ))),
+        }
+    }
+}
+
+/// The SSH tunnel part of the form. `secret` is the SSH password, or the key's passphrase.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SshDraft {
+    pub enabled: bool,
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub auth: SshAuthMethod,
+    pub key_path: String,
+    /// Empty when editing a profile whose stored secret should be kept, or for a key without
+    /// a passphrase.
+    pub secret: SecretString,
+}
+
+impl Default for SshDraft {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            host: String::new(),
+            port: 22,
+            username: String::new(),
+            auth: SshAuthMethod::Key,
+            key_path: String::new(),
+            secret: SecretString::from(""),
+        }
+    }
+}
+
+impl SshDraft {
+    fn validate(&mut self) -> AppResult<()> {
+        self.host = self.host.trim().to_owned();
+        self.username = self.username.trim().to_owned();
+        self.key_path = self.key_path.trim().to_owned();
+        if !self.enabled {
+            return Ok(());
+        }
+        check_len("SSH host", &self.host, 1, 253)?;
+        if !is_host_name(&self.host) {
+            return Err(AppError::invalid(
+                "SSH host can only contain letters, digits, dots, hyphens, or an IPv6 address.",
+            ));
+        }
+        if self.port == 0 {
+            return Err(AppError::invalid("SSH port must be between 1 and 65535."));
+        }
+        check_len("SSH user", &self.username, 1, 64)?;
+        if self
+            .username
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace())
+        {
+            return Err(AppError::invalid(
+                "SSH user cannot contain spaces or control characters.",
+            ));
+        }
+        if self.auth == SshAuthMethod::Key {
+            check_len("Private key file", &self.key_path, 1, 1024)?;
+        }
+        Ok(())
+    }
+}
+
+fn is_host_name(host: &str) -> bool {
+    host.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "._-:[]".contains(c))
+}
+
 /// A connection as typed in the form. The password is the only secret and is held as a
 /// [`SecretString`] so it is never printed by `Debug` and is wiped from memory on drop.
 #[derive(Debug, Deserialize)]
@@ -92,6 +189,9 @@ pub struct ConnectionDraft {
     pub query_timeout_secs: u32,
     pub max_connections: u32,
     pub application_name: String,
+    /// Optional SSH tunnel. Absent in older callers means "no tunnel".
+    #[serde(default)]
+    pub ssh: SshDraft,
 }
 
 /// PostgreSQL truncates identifiers longer than 63 bytes.
@@ -109,11 +209,7 @@ impl ConnectionDraft {
 
         check_len("Connection name", &self.name, 1, 80)?;
         check_len("Host", &self.host, 1, 253)?;
-        if !self
-            .host
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "._-:[]".contains(c))
-        {
+        if !is_host_name(&self.host) {
             return Err(AppError::invalid(
                 "Host can only contain letters, digits, dots, hyphens, or an IPv6 address.",
             ));
@@ -138,7 +234,7 @@ impl ConnectionDraft {
                 "Names cannot contain control characters.",
             ));
         }
-        Ok(())
+        self.ssh.validate()
     }
 }
 
@@ -186,8 +282,34 @@ pub struct ConnectionProfile {
     pub max_connections: u32,
     pub application_name: String,
     pub has_stored_password: bool,
+    pub ssh: SshProfile,
     pub created_at: String,
     pub last_connected_at: Option<String>,
+}
+
+/// The saved SSH settings of a connection. Like the profile, it holds no secret.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SshProfile {
+    pub enabled: bool,
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub auth: SshAuthMethod,
+    pub key_path: String,
+    /// True when an SSH password or key passphrase is saved in Credential Manager.
+    pub has_stored_secret: bool,
+}
+
+/// Where and how to open the SSH tunnel. The database host and port in the target are
+/// then reached from the SSH server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SshTarget {
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub auth: SshAuthMethod,
+    pub key_path: String,
 }
 
 /// The network-facing part of a connection, shared by drafts and saved profiles.
@@ -203,6 +325,7 @@ pub struct ConnectionTarget {
     pub query_timeout_secs: u32,
     pub max_connections: u32,
     pub application_name: String,
+    pub ssh: Option<SshTarget>,
 }
 
 impl From<&ConnectionDraft> for ConnectionTarget {
@@ -218,6 +341,13 @@ impl From<&ConnectionDraft> for ConnectionTarget {
             query_timeout_secs: d.query_timeout_secs,
             max_connections: d.max_connections,
             application_name: d.application_name.clone(),
+            ssh: d.ssh.enabled.then(|| SshTarget {
+                host: d.ssh.host.clone(),
+                port: d.ssh.port,
+                username: d.ssh.username.clone(),
+                auth: d.ssh.auth,
+                key_path: d.ssh.key_path.clone(),
+            }),
         }
     }
 }
@@ -235,6 +365,13 @@ impl From<&ConnectionProfile> for ConnectionTarget {
             query_timeout_secs: p.query_timeout_secs,
             max_connections: p.max_connections,
             application_name: p.application_name.clone(),
+            ssh: p.ssh.enabled.then(|| SshTarget {
+                host: p.ssh.host.clone(),
+                port: p.ssh.port,
+                username: p.ssh.username.clone(),
+                auth: p.ssh.auth,
+                key_path: p.ssh.key_path.clone(),
+            }),
         }
     }
 }
@@ -265,6 +402,9 @@ pub struct TestFailure {
     pub message: String,
     pub hint: Option<String>,
     pub simulated: bool,
+    /// Present when the user must confirm the SSH server's key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ssh_host_key: Option<crate::error::HostKeyPrompt>,
 }
 
 impl ConnectionTestResult {
@@ -275,6 +415,7 @@ impl ConnectionTestResult {
             message: error.message,
             hint: error.hint,
             simulated: false,
+            ssh_host_key: error.ssh_host_key.map(|prompt| *prompt),
         })
     }
 

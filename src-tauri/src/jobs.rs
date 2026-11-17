@@ -8,17 +8,18 @@ use std::sync::Mutex;
 
 use tokio::task::AbortHandle;
 use tokio_postgres::CancelToken;
-use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::error::{AppError, AppResult};
+use crate::pg::connect::Canceller;
 
 enum State {
     /// Registered, not yet cancellable on the server. `cancelled` records an early cancel.
     Pending { cancelled: bool },
-    /// Running on the server; cancel by sending PostgreSQL's cancel request.
+    /// Running on the server; cancel by sending PostgreSQL's cancel request (through the
+    /// connection's SSH tunnel when it has one).
     Query {
         token: CancelToken,
-        tls: MakeRustlsConnect,
+        canceller: Canceller,
     },
     /// Local async work (e.g. a connection test); cancel by aborting the task.
     Task { abort: AbortHandle },
@@ -63,12 +64,12 @@ impl Jobs {
     }
 
     /// Marks the request as running on the server. Returns false if it was already cancelled.
-    pub fn running_query(&self, id: &str, token: CancelToken, tls: MakeRustlsConnect) -> bool {
+    pub fn running_query(&self, id: &str, token: CancelToken, canceller: Canceller) -> bool {
         let mut map = self.lock();
         if matches!(map.get(id), Some(State::Pending { cancelled: true })) {
             return false;
         }
-        map.insert(id.to_owned(), State::Query { token, tls });
+        map.insert(id.to_owned(), State::Query { token, canceller });
         true
     }
 
@@ -99,12 +100,12 @@ impl Jobs {
                     abort.abort();
                     None
                 }
-                Some(State::Query { token, tls }) => Some((token.clone(), tls.clone())),
+                Some(State::Query { token, canceller }) => Some((token.clone(), canceller.clone())),
                 None => None,
             }
         };
-        if let Some((token, tls)) = action
-            && let Err(error) = token.cancel_query(tls).await
+        if let Some((token, canceller)) = action
+            && let Err(error) = canceller.cancel(&token).await
         {
             tracing::warn!(%error, "sending cancel request failed");
         }

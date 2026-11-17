@@ -45,6 +45,26 @@ pub async fn connections_save(
     state.save_connection(&request_id, draft, id).await
 }
 
+/// Trusts the SSH server key the user was shown after a connection test.
+#[tauri::command]
+pub async fn ssh_trust_host_key(
+    state: State<'_, AppState>,
+    host: String,
+    port: u16,
+    fingerprint: String,
+) -> AppResult<()> {
+    state.trust_ssh_host_key(&host, port, &fingerprint).await
+}
+
+/// Opens the file dialog to choose an SSH private key. `None` when the dialog is closed.
+#[tauri::command]
+pub async fn ssh_pick_key_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<String>> {
+    state.pick_key_file(&app).await
+}
+
 #[tauri::command]
 pub async fn connections_delete(state: State<'_, AppState>, id: String) -> AppResult<()> {
     state.delete_connection(&id).await

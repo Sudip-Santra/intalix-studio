@@ -15,6 +15,15 @@ pub enum ErrorCategory {
     DatabaseNotFound,
     TlsError,
     Timeout,
+    // SSH tunnel
+    /// Could not reach the SSH server, or it would not forward to the database.
+    SshFailed,
+    /// The SSH server rejected the key or password.
+    SshAuthFailed,
+    /// First connection to this SSH server: the user must confirm its key fingerprint.
+    SshHostKeyUnknown,
+    /// The SSH server's key differs from the one saved earlier. Possible interception.
+    SshHostKeyChanged,
     // Querying
     QueryRejected,
     SyntaxError,
@@ -41,6 +50,27 @@ pub struct AppError {
     pub hint: Option<String>,
     /// 1-based character offset into the SQL, when PostgreSQL reports one.
     pub position: Option<u32>,
+    /// The SSH server's key, when the user must confirm (or re-confirm) it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ssh_host_key: Option<Box<HostKeyPrompt>>,
+}
+
+/// What the UI shows when asking the user to trust an SSH server's key.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HostKeyPrompt {
+    pub host: String,
+    pub port: u16,
+    /// Key type, e.g. `ssh-ed25519`.
+    pub algorithm: String,
+    /// `SHA256:…`, as OpenSSH prints it.
+    pub fingerprint: String,
+    /// The fingerprint saved earlier, when the key has changed.
+    pub previous_fingerprint: Option<String>,
+    /// The key itself in OpenSSH format. Kept on the backend side to remember what the user
+    /// was shown; never sent to the UI.
+    #[serde(skip)]
+    pub public_key: String,
 }
 
 impl AppError {
@@ -50,7 +80,13 @@ impl AppError {
             message: message.into(),
             hint: None,
             position: None,
+            ssh_host_key: None,
         }
+    }
+
+    pub fn with_host_key(mut self, prompt: HostKeyPrompt) -> Self {
+        self.ssh_host_key = Some(Box::new(prompt));
+        self
     }
 
     pub fn with_hint(mut self, hint: impl Into<String>) -> Self {

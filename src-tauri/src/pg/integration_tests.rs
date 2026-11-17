@@ -56,6 +56,7 @@ fn env() -> Option<Env> {
             query_timeout_secs: 30,
             max_connections: 3,
             application_name: "Intalix Studio tests".into(),
+            ssh: None,
         },
         password: SecretString::from(password),
     })
@@ -135,7 +136,7 @@ async fn against_real_postgres() {
     };
 
     // --- Connection tests -------------------------------------------------------------
-    match test_connection(&env.target, &env.password).await {
+    match test_connection(&env.target, &env.password, None).await {
         ConnectionTestResult::Ok(s) => assert!(
             s.server_version.starts_with("PostgreSQL "),
             "{}",
@@ -146,7 +147,7 @@ async fn against_real_postgres() {
         }
     }
     let wrong = SecretString::from("definitely-not-the-password".to_owned());
-    match test_connection(&env.target, &wrong).await {
+    match test_connection(&env.target, &wrong, None).await {
         ConnectionTestResult::Failed(f) => {
             assert_eq!(f.category, ErrorCategory::AuthenticationFailed)
         }
@@ -156,7 +157,7 @@ async fn against_real_postgres() {
         database: "intalix_no_such_db".into(),
         ..env.target.clone()
     };
-    match test_connection(&missing_db, &env.password).await {
+    match test_connection(&missing_db, &env.password, None).await {
         ConnectionTestResult::Failed(f) => assert_eq!(f.category, ErrorCategory::DatabaseNotFound),
         ConnectionTestResult::Ok(_) => panic!("missing database must fail"),
     }
@@ -164,7 +165,7 @@ async fn against_real_postgres() {
         port: 1,
         ..env.target.clone()
     };
-    match test_connection(&closed_port, &env.password).await {
+    match test_connection(&closed_port, &env.password, None).await {
         ConnectionTestResult::Failed(f) => {
             assert!(
                 matches!(
@@ -185,7 +186,12 @@ async fn against_real_postgres() {
     let pools = Pools::new();
     let password = env.password.clone();
     let handle = pools
-        .get_or_create("it", &env.target, move || Ok(password))
+        .get_or_create("it", &env.target, move || {
+            Ok(crate::pg::connect::Credentials {
+                password,
+                ssh: None,
+            })
+        })
         .await
         .unwrap();
     let jobs = Jobs::default();
@@ -466,7 +472,12 @@ async fn against_real_postgres() {
     };
     let password = env.password.clone();
     let fast_handle = pools
-        .get_or_create("it-fast", &fast, move || Ok(password))
+        .get_or_create("it-fast", &fast, move || {
+            Ok(crate::pg::connect::Credentials {
+                password,
+                ssh: None,
+            })
+        })
         .await
         .unwrap();
     jobs.register("slow");
@@ -683,7 +694,7 @@ async fn tls_required_but_server_has_tls_off() {
             ssl_mode: mode,
             ..env.target.clone()
         };
-        match test_connection(&target, &env.password).await {
+        match test_connection(&target, &env.password, None).await {
             ConnectionTestResult::Failed(f) => {
                 assert_eq!(
                     f.category,
@@ -706,7 +717,7 @@ async fn tls_required_but_server_has_tls_off() {
         ssl_mode: SslMode::Prefer,
         ..env.target.clone()
     };
-    match test_connection(&prefer, &env.password).await {
+    match test_connection(&prefer, &env.password, None).await {
         ConnectionTestResult::Ok(s) => assert_eq!(s.tls, None),
         ConnectionTestResult::Failed(f) => panic!("prefer should connect: {}", f.message),
     }
@@ -1026,4 +1037,129 @@ async fn variable_steps(handle: &crate::pg::connect::PoolHandle, jobs: &Jobs) {
         ),
         "60"
     );
+}
+
+/// The same database, reached through an SSH tunnel (an in-process SSH server on this machine
+/// forwarding to it): connection test, pooled queries, and cancelling a running query through
+/// the tunnel.
+#[tokio::test]
+async fn connects_queries_and_cancels_through_an_ssh_tunnel() {
+    use crate::model::{SshAuthMethod, SshTarget};
+    use crate::pg::connect::Credentials;
+    use crate::pg::ssh::SshAccess;
+    use crate::pg::ssh::testing::{PASSWORD, USER, fixture, private_key};
+
+    let Some(env) = env() else { return };
+    let fx = fixture(private_key(1).public_key().clone()).await;
+    let target = ConnectionTarget {
+        ssh: Some(SshTarget {
+            host: "127.0.0.1".into(),
+            port: fx.ssh_port,
+            username: USER.into(),
+            auth: SshAuthMethod::Password,
+            key_path: String::new(),
+        }),
+        ..env.target.clone()
+    };
+    let access = SshAccess {
+        secret: SecretString::from(PASSWORD),
+        known_key: Some(fx.host_key.clone()),
+    };
+
+    match test_connection(&target, &env.password, Some(&access)).await {
+        ConnectionTestResult::Ok(s) => assert!(s.server_version.starts_with("PostgreSQL")),
+        ConnectionTestResult::Failed(f) => panic!("test through ssh failed: {}", f.message),
+    }
+
+    // An unconfirmed server is never used: the test stops and asks.
+    let unknown = SshAccess {
+        known_key: None,
+        ..access.clone()
+    };
+    match test_connection(&target, &env.password, Some(&unknown)).await {
+        ConnectionTestResult::Failed(f) => {
+            assert_eq!(f.category, ErrorCategory::SshHostKeyUnknown);
+            assert!(f.ssh_host_key.is_some());
+        }
+        ConnectionTestResult::Ok(_) => panic!("an unconfirmed SSH server must not be used"),
+    }
+
+    let pools = Pools::new();
+    let (password, ssh) = (env.password.clone(), access.clone());
+    let handle = pools
+        .get_or_create("it-ssh", &target, move || {
+            Ok(Credentials {
+                password,
+                ssh: Some(ssh),
+            })
+        })
+        .await
+        .unwrap();
+    let jobs = Jobs::default();
+    let run = |sql: &'static str, id: &'static str| {
+        let (handle, jobs) = (&handle, &jobs);
+        async move {
+            jobs.register(id);
+            let r = query::execute(
+                handle,
+                jobs,
+                query::QueryRequest {
+                    request_id: id,
+                    sql,
+                    row_limit: 10,
+                },
+            )
+            .await;
+            jobs.finish(id);
+            r
+        }
+    };
+
+    match run("SELECT 40 + 2 AS answer", "ssh-q1").await {
+        Ok(QueryOutcome::Ok(r)) => assert_eq!(r.result.rows.len(), 1),
+        other => panic!("query through ssh: {other:?}"),
+    }
+
+    // Cancel goes through the tunnel too (the database is not reachable any other way in a
+    // real deployment); it must stop a long query quickly.
+    let started = std::time::Instant::now();
+    let (outcome, ()) = tokio::join!(run("SELECT pg_sleep(30)", "ssh-cancel"), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        jobs.cancel("ssh-cancel").await;
+    });
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "cancel through ssh took {:?}",
+        started.elapsed()
+    );
+    match outcome {
+        Err(e) => assert_eq!(e.category, ErrorCategory::Cancelled),
+        Ok(QueryOutcome::Failed(f)) => assert_eq!(f.category, ErrorCategory::Cancelled),
+        Ok(other) => panic!("expected a cancelled query, got {other:?}"),
+    }
+
+    // The pool keeps working after the tunnel's session is cut.
+    for session in fx.sessions.lock().unwrap().drain(..) {
+        session.abort();
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    pools.invalidate("it-ssh").await;
+    let (password, ssh) = (env.password.clone(), access.clone());
+    let handle = pools
+        .get_or_create("it-ssh", &target, move || {
+            Ok(Credentials {
+                password,
+                ssh: Some(ssh),
+            })
+        })
+        .await
+        .unwrap();
+    let client = handle
+        .pool
+        .get()
+        .await
+        .map_err(|e| handle.map_error(e))
+        .unwrap();
+    let one: i32 = client.query_one("SELECT 1", &[]).await.unwrap().get(0);
+    assert_eq!(one, 1);
 }

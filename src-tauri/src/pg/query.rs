@@ -7,7 +7,7 @@ use deadpool_postgres::Object;
 use crate::error::{AppError, AppResult, ErrorCategory};
 use crate::jobs::Jobs;
 use crate::model::{Cell, QueryOutcome, QueryResultSet, QuerySuccess, ResultColumn};
-use crate::pg::connect::{PoolHandle, map_pool_error};
+use crate::pg::connect::PoolHandle;
 use crate::pg::decode::{Raw, decode};
 use crate::pg::errors::{Phase, map_pg_error};
 use crate::pg::policy::check_read_only;
@@ -82,7 +82,7 @@ pub async fn on_server<T>(
     request_id: &str,
     work: impl AsyncFnOnce(&mut Object) -> AppResult<T>,
 ) -> AppResult<Result<T, AppError>> {
-    let mut client = handle.pool.get().await.map_err(map_pool_error);
+    let mut client = handle.pool.get().await.map_err(|e| handle.map_error(e));
     if jobs.is_cancelled(request_id) {
         return Err(AppError::cancelled());
     }
@@ -90,7 +90,7 @@ pub async fn on_server<T>(
         Ok(c) => c,
         Err(error) => return Ok(Err(error.clone())),
     };
-    if !jobs.running_query(request_id, client.cancel_token(), handle.tls.clone()) {
+    if !jobs.running_query(request_id, client.cancel_token(), handle.canceller.clone()) {
         return Err(AppError::cancelled());
     }
 

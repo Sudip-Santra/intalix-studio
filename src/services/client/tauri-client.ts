@@ -79,6 +79,8 @@ export const tauriClient: IntalixClient = {
     save: (draft, signal, id) => cancellable("connections_save", { draft, id: id ?? null }, signal),
     remove: (id) => call("connections_delete", { id }),
     disconnect: (id) => call("connections_disconnect", { id }),
+    trustHostKey: (host, port, fingerprint) => call("ssh_trust_host_key", { host, port, fingerprint }),
+    pickKeyFile: () => call("ssh_pick_key_file"),
   },
 
   schema: {

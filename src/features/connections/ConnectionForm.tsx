@@ -13,7 +13,14 @@ import {
   Loader2,
   SlidersHorizontal,
 } from "lucide-react";
-import { client, ENVIRONMENTS, SSL_MODES, type ConnectionProfile, type ConnectionTestResult } from "@/services/client";
+import {
+  client,
+  ENVIRONMENTS,
+  SSL_MODES,
+  type ConnectionProfile,
+  type ConnectionTestResult,
+  type HostKeyPrompt,
+} from "@/services/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, fieldA11y } from "@/components/ui/field";
@@ -36,6 +43,7 @@ import {
 } from "./schema";
 import { ENVIRONMENT_META, SSL_MODE_META } from "./presentation";
 import { ResultPanel, StatusLine, type Phase } from "./ConnectionStatus";
+import { HostKeyDialog } from "./HostKeyDialog";
 
 type Props = {
   /** Profile being edited, or null for a new connection. */
@@ -66,6 +74,9 @@ export function ConnectionForm({ profile, onSaved }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [importNotes, setImportNotes] = useState<string[]>([]);
+  /** An SSH server key waiting for the user's decision, and the action to retry after it. */
+  const [hostKey, setHostKey] = useState<{ prompt: HostKeyPrompt; action: "test" | "save" } | null>(null);
+  const [trusting, setTrusting] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   // Cancel any in-flight request if the form goes away.
@@ -86,6 +97,8 @@ export function ConnectionForm({ profile, onSaved }: Props) {
   const host = watch("host");
   const environment = watch("environment");
   const sslMeta = SSL_MODE_META[sslMode];
+  const sshEnabled = watch("ssh.enabled");
+  const sshAuth = watch("ssh.auth");
 
   function run(action: "test" | "save") {
     return handleSubmit(
@@ -107,6 +120,7 @@ export function ConnectionForm({ profile, onSaved }: Props) {
             }
           }
           setPhase({ kind: "result", action, result });
+          if (!result.ok && result.sshHostKey) setHostKey({ prompt: result.sshHostKey, action });
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") {
             setPhase({ kind: "cancelled" });
@@ -130,6 +144,38 @@ export function ConnectionForm({ profile, onSaved }: Props) {
       // Validation failed: make sure the user can see the fields that need attention.
       () => setTab("details"),
     )();
+  }
+
+  /** Trusts the key the user just confirmed, then repeats the test or save that asked. */
+  async function trustHostKey(prompt: HostKeyPrompt) {
+    if (!hostKey) return;
+    const { action } = hostKey;
+    setTrusting(true);
+    try {
+      await client.connections.trustHostKey(prompt.host, prompt.port, prompt.fingerprint);
+      setHostKey(null);
+      run(action);
+    } catch {
+      setHostKey(null);
+      setPhase({
+        kind: "result",
+        action,
+        result: {
+          ok: false,
+          category: "invalid_input",
+          message: "The SSH server key could not be trusted.",
+          hint: "Test the connection again to see the server's current key.",
+          simulated: client.simulated,
+        },
+      });
+    } finally {
+      setTrusting(false);
+    }
+  }
+
+  async function browseKeyFile() {
+    const path = await client.connections.pickKeyFile().catch(() => null);
+    if (path) setValue("ssh.keyPath", path, { shouldDirty: true, shouldValidate: true });
   }
 
   function applyConnectionString(raw: string): string | null {
@@ -281,6 +327,121 @@ export function ConnectionForm({ profile, onSaved }: Props) {
                 </Section>
 
                 <Section
+                  title="SSH tunnel"
+                  description="For a database that is only reachable through a server you can SSH into."
+                >
+                  <Controller
+                    control={control}
+                    name="ssh.enabled"
+                    render={({ field }) => (
+                      <label className="flex cursor-pointer items-start gap-2.5">
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={(v) => field.onChange(v === true)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="block text-[13px]">Connect through SSH</span>
+                          <span className="block text-xs text-subtle-foreground">
+                            The host and port above are then reached from the SSH server, often localhost.
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                  />
+                  {sshEnabled && (
+                    <>
+                      <div className="grid grid-cols-[1fr_112px] gap-3">
+                        <Field label="SSH host" htmlFor="ssh.host" error={errors.ssh?.host?.message}>
+                          <Input
+                            placeholder="bastion.company.com"
+                            className="font-mono text-[12.5px]"
+                            {...fieldA11y("ssh.host", errors.ssh?.host?.message)}
+                            {...register("ssh.host")}
+                          />
+                        </Field>
+                        <Field label="Port" htmlFor="ssh.port" error={errors.ssh?.port?.message}>
+                          <Input
+                            type="number"
+                            inputMode="numeric"
+                            className="tabular font-mono text-[12.5px]"
+                            {...fieldA11y("ssh.port", errors.ssh?.port?.message)}
+                            {...register("ssh.port", { valueAsNumber: true })}
+                          />
+                        </Field>
+                      </div>
+                      <Field label="SSH user" htmlFor="ssh.username" error={errors.ssh?.username?.message}>
+                        <Input
+                          placeholder="deploy"
+                          className="font-mono text-[12.5px]"
+                          {...fieldA11y("ssh.username", errors.ssh?.username?.message)}
+                          {...register("ssh.username")}
+                        />
+                      </Field>
+                      <div className="flex flex-col gap-1.5">
+                        <Label id="ssh-auth-label">Sign in with</Label>
+                        <Controller
+                          control={control}
+                          name="ssh.auth"
+                          render={({ field }) => (
+                            <Segmented
+                              aria-labelledby="ssh-auth-label"
+                              value={field.value}
+                              onValueChange={field.onChange}
+                            >
+                              <SegmentedItem value="key">Private key</SegmentedItem>
+                              <SegmentedItem value="password">Password</SegmentedItem>
+                            </Segmented>
+                          )}
+                        />
+                      </div>
+                      {sshAuth === "key" ? (
+                        <>
+                          <Field label="Private key file" htmlFor="ssh.keyPath" error={errors.ssh?.keyPath?.message}>
+                            <div className="flex gap-2">
+                              <Input
+                                placeholder="C:\Users\you\.ssh\id_ed25519"
+                                className="font-mono text-[12.5px]"
+                                {...fieldA11y("ssh.keyPath", errors.ssh?.keyPath?.message)}
+                                {...register("ssh.keyPath")}
+                              />
+                              <Button onClick={browseKeyFile}>
+                                <FolderOpen /> Browse
+                              </Button>
+                            </div>
+                          </Field>
+                          <Field label="Passphrase" htmlFor="ssh.secret" optional error={errors.ssh?.secret?.message}>
+                            <Input
+                              type="password"
+                              autoComplete="new-password"
+                              placeholder={
+                                profile?.ssh.hasStoredSecret
+                                  ? "Saved securely. Leave blank to keep it."
+                                  : "Only if the key has one"
+                              }
+                              {...fieldA11y("ssh.secret", errors.ssh?.secret?.message)}
+                              {...register("ssh.secret")}
+                            />
+                          </Field>
+                        </>
+                      ) : (
+                        <Field label="SSH password" htmlFor="ssh.secret" error={errors.ssh?.secret?.message}>
+                          <Input
+                            type="password"
+                            autoComplete="new-password"
+                            placeholder={
+                              profile?.ssh.hasStoredSecret ? "Saved securely. Leave blank to keep it." : "••••••••"
+                            }
+                            {...fieldA11y("ssh.secret", errors.ssh?.secret?.message)}
+                            {...register("ssh.secret")}
+                          />
+                        </Field>
+                      )}
+                    </>
+                  )}
+                </Section>
+
+                <Section
                   title="Authentication"
                   description="Use a read-only database user that can only SELECT what reports need."
                 >
@@ -329,7 +490,9 @@ export function ConnectionForm({ profile, onSaved }: Props) {
                         <span>
                           <span className="block text-[13px]">Remember password</span>
                           <span className="block text-xs text-subtle-foreground">
-                            Stored in Windows Credential Manager, never in Intalix files, logs or exports.
+                            {sshEnabled
+                              ? "Also remembers the SSH password or passphrase. Stored in Windows Credential Manager, never in Intalix files, logs or exports."
+                              : "Stored in Windows Credential Manager, never in Intalix files, logs or exports."}
                           </span>
                         </span>
                       </label>
@@ -481,6 +644,12 @@ export function ConnectionForm({ profile, onSaved }: Props) {
       </div>
 
       <ResultPanel phase={phase} />
+      <HostKeyDialog
+        prompt={hostKey?.prompt ?? null}
+        busy={trusting}
+        onTrust={trustHostKey}
+        onCancel={() => setHostKey(null)}
+      />
 
       {/* Same column as the form above: 760px wide with 40px inner padding, plus the 10px
           the form reserves for its scrollbar, so the buttons line up with the fields. */}

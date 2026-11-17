@@ -12,7 +12,9 @@ use sqlx::sqlite::{
 };
 
 use crate::error::{AppError, AppResult};
-use crate::model::{ConnectionDraft, ConnectionProfile, Environment, SslMode};
+use crate::model::{
+    ConnectionDraft, ConnectionProfile, Environment, SshAuthMethod, SshProfile, SslMode,
+};
 use crate::report::history::{HistoryFile, LIST_LIMIT, ReportRun};
 use crate::saved_queries::{SavedQuery, SavedQueryDraft};
 use crate::templates::{ReportTemplate, SCHEMA_VERSION};
@@ -88,19 +90,24 @@ impl Store {
         id: &str,
         d: &ConnectionDraft,
         has_stored_password: bool,
+        has_stored_ssh_secret: bool,
     ) -> AppResult<ConnectionProfile> {
         let now = now_iso();
         sqlx::query(
             "INSERT INTO connection_profiles (id, name, environment, host, port, database_name, username, ssl_mode, \
                  ca_cert_path, connect_timeout_secs, query_timeout_secs, max_connections, application_name, \
-                 has_stored_password, created_at, updated_at, last_connected_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+                 has_stored_password, ssh_enabled, ssh_host, ssh_port, ssh_username, ssh_auth, ssh_key_path, \
+                 has_stored_ssh_secret, created_at, updated_at, last_connected_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (id) DO UPDATE SET name = excluded.name, environment = excluded.environment, \
                  host = excluded.host, port = excluded.port, database_name = excluded.database_name, \
                  username = excluded.username, ssl_mode = excluded.ssl_mode, ca_cert_path = excluded.ca_cert_path, \
                  connect_timeout_secs = excluded.connect_timeout_secs, query_timeout_secs = excluded.query_timeout_secs, \
                  max_connections = excluded.max_connections, application_name = excluded.application_name, \
-                 has_stored_password = excluded.has_stored_password, updated_at = excluded.updated_at, \
+                 has_stored_password = excluded.has_stored_password, ssh_enabled = excluded.ssh_enabled, \
+                 ssh_host = excluded.ssh_host, ssh_port = excluded.ssh_port, ssh_username = excluded.ssh_username, \
+                 ssh_auth = excluded.ssh_auth, ssh_key_path = excluded.ssh_key_path, \
+                 has_stored_ssh_secret = excluded.has_stored_ssh_secret, updated_at = excluded.updated_at, \
                  last_connected_at = excluded.last_connected_at",
         )
         .bind(id)
@@ -117,12 +124,51 @@ impl Store {
         .bind(i64::from(d.max_connections))
         .bind(&d.application_name)
         .bind(has_stored_password)
+        .bind(d.ssh.enabled)
+        .bind(&d.ssh.host)
+        .bind(i64::from(d.ssh.port))
+        .bind(&d.ssh.username)
+        .bind(d.ssh.auth.as_str())
+        .bind(&d.ssh.key_path)
+        .bind(has_stored_ssh_secret)
         .bind(&now)
         .bind(&now)
         .bind(&now)
         .execute(&self.pool)
         .await?;
         self.get_profile(id).await
+    }
+
+    /// The SSH server key the user trusted for `host:port`, in OpenSSH format.
+    pub async fn ssh_host_key(&self, host: &str, port: u16) -> AppResult<Option<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT public_key FROM ssh_host_keys WHERE host = ? AND port = ?")
+                .bind(host)
+                .bind(i64::from(port))
+                .fetch_optional(&self.pool)
+                .await?,
+        )
+    }
+
+    /// Saves (or replaces) the trusted key for `host:port`.
+    pub async fn trust_ssh_host_key(
+        &self,
+        host: &str,
+        port: u16,
+        public_key: &str,
+    ) -> AppResult<()> {
+        sqlx::query(
+            "INSERT INTO ssh_host_keys (host, port, public_key, trusted_at) VALUES (?, ?, ?, ?) \
+             ON CONFLICT (host, port) DO UPDATE SET public_key = excluded.public_key, \
+                 trusted_at = excluded.trusted_at",
+        )
+        .bind(host)
+        .bind(i64::from(port))
+        .bind(public_key)
+        .bind(now_iso())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn touch_connected(&self, id: &str) -> AppResult<()> {
@@ -449,6 +495,16 @@ fn row_to_profile(r: &sqlx::sqlite::SqliteRow) -> AppResult<ConnectionProfile> {
         max_connections: num("max_connections")?,
         application_name: r.try_get("application_name")?,
         has_stored_password: r.try_get("has_stored_password")?,
+        ssh: SshProfile {
+            enabled: r.try_get("ssh_enabled")?,
+            host: r.try_get("ssh_host")?,
+            port: u16::try_from(num("ssh_port")?)
+                .map_err(|_| AppError::internal("reading profile", "ssh port out of range"))?,
+            username: r.try_get("ssh_username")?,
+            auth: SshAuthMethod::parse(&r.try_get::<String, _>("ssh_auth")?)?,
+            key_path: r.try_get("ssh_key_path")?,
+            has_stored_secret: r.try_get("has_stored_ssh_secret")?,
+        },
         created_at: r.try_get("created_at")?,
         last_connected_at: r.try_get("last_connected_at")?,
     })
@@ -475,14 +531,73 @@ mod tests {
             query_timeout_secs: 120,
             max_connections: 4,
             application_name: "Intalix Studio".into(),
+            ssh: crate::model::SshDraft::default(),
         }
+    }
+
+    #[tokio::test]
+    async fn ssh_settings_and_host_keys_round_trip() {
+        let store = Store::in_memory().await.unwrap();
+        let mut d = draft("Behind bastion");
+        d.ssh = crate::model::SshDraft {
+            enabled: true,
+            host: "bastion.example.com".into(),
+            port: 2222,
+            username: "deploy".into(),
+            auth: SshAuthMethod::Key,
+            key_path: r"C:\keys\id_ed25519".into(),
+            secret: SecretString::from("never stored here"),
+        };
+        let p = store.upsert_profile("b", &d, true, true).await.unwrap();
+        assert!(p.ssh.enabled);
+        assert_eq!(p.ssh.port, 2222);
+        assert_eq!(p.ssh.auth, SshAuthMethod::Key);
+        assert!(p.ssh.has_stored_secret);
+        let target = crate::model::ConnectionTarget::from(&p);
+        assert_eq!(target.ssh.map(|s| s.username), Some("deploy".to_owned()));
+
+        let leaked: Option<String> = sqlx::query_scalar(
+            "SELECT group_concat(ssh_host || ssh_username || ssh_key_path) FROM connection_profiles",
+        )
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+        assert!(!leaked.unwrap_or_default().contains("never stored"));
+
+        assert_eq!(
+            store
+                .ssh_host_key("bastion.example.com", 2222)
+                .await
+                .unwrap(),
+            None
+        );
+        store
+            .trust_ssh_host_key("bastion.example.com", 2222, "ssh-ed25519 AAAA1")
+            .await
+            .unwrap();
+        store
+            .trust_ssh_host_key("bastion.example.com", 2222, "ssh-ed25519 AAAA2")
+            .await
+            .unwrap();
+        assert_eq!(
+            store
+                .ssh_host_key("bastion.example.com", 2222)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("ssh-ed25519 AAAA2")
+        );
+        assert_eq!(
+            store.ssh_host_key("bastion.example.com", 22).await.unwrap(),
+            None
+        );
     }
 
     #[tokio::test]
     async fn profiles_round_trip_without_secrets() {
         let store = Store::in_memory().await.unwrap();
         let saved = store
-            .upsert_profile("a", &draft("Sales"), true)
+            .upsert_profile("a", &draft("Sales"), true, false)
             .await
             .unwrap();
         assert_eq!(saved.name, "Sales");
@@ -490,7 +605,7 @@ mod tests {
         assert!(saved.has_stored_password);
 
         let updated = store
-            .upsert_profile("a", &draft("Sales EU"), false)
+            .upsert_profile("a", &draft("Sales EU"), false, false)
             .await
             .unwrap();
         assert_eq!(updated.name, "Sales EU");

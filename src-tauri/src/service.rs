@@ -8,7 +8,7 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::error::{AppError, AppResult, ErrorCategory};
+use crate::error::{AppError, AppResult, ErrorCategory, HostKeyPrompt};
 use crate::jobs::{Jobs, validate_request_id};
 use crate::lang::analyze::{Analysis, VariableMode, analyze};
 use crate::lang::catalog::{Catalog, Catalogs};
@@ -22,7 +22,8 @@ use crate::model::{
     Cell, ConnectionDraft, ConnectionProfile, ConnectionTarget, ConnectionTestResult, DatabaseInfo,
     QueryFailure, QueryOutcome, RelationDetail, SaveConnectionResult, SchemaObjects, SchemaSummary,
 };
-use crate::pg::connect::{PoolHandle, Pools, map_pool_error, test_connection};
+use crate::pg::connect::{Credentials, PoolHandle, Pools, test_connection};
+use crate::pg::ssh::{self, SshAccess};
 use crate::pg::variables::CheckOutcome;
 use crate::pg::{introspect, query};
 use crate::report::{
@@ -32,7 +33,7 @@ use crate::saved_queries::{
     MAX_SAVED_QUERIES, SavedQuery, SavedQueryDraft, validate_draft as validate_query_draft,
     validate_query_id,
 };
-use crate::secrets::Secrets;
+use crate::secrets::{SecretKind, Secrets};
 use crate::storage::Store;
 use crate::templates::{
     MAX_TEMPLATES, ReportTemplate, TemplateDraft, validate_draft, validate_template_id,
@@ -47,6 +48,10 @@ pub struct AppState {
     pub catalogs: Catalogs,
     /// Rows and layout of the last report preview.
     pub previews: report::cache::PreviewCache,
+    /// SSH server keys last shown to the user for confirmation, by host and port. Trusting
+    /// a key only accepts one that was actually presented by the server and shown.
+    pub pending_host_keys:
+        std::sync::Mutex<std::collections::HashMap<(String, u16), HostKeyPrompt>>,
 }
 
 /// Choices for an enum variable, from its lookup query.
@@ -110,15 +115,64 @@ impl AppState {
         }
     }
 
+    /// The SSH secret to use: the one typed in the form, or the saved one when editing.
+    /// Empty means none (a key without a passphrase).
+    fn resolve_ssh_secret(
+        &self,
+        draft: &ConnectionDraft,
+        existing_id: Option<&str>,
+    ) -> AppResult<SecretString> {
+        if !draft.ssh.secret.expose_secret().is_empty() {
+            return Ok(draft.ssh.secret.clone());
+        }
+        Ok(match existing_id {
+            Some(id) => self
+                .secrets
+                .get_kind(SecretKind::Ssh, id)?
+                .unwrap_or_else(|| SecretString::from("")),
+            None => SecretString::from(""),
+        })
+    }
+
+    /// The key the user trusted for an SSH server, if any.
+    async fn known_host_key(
+        &self,
+        host: &str,
+        port: u16,
+    ) -> AppResult<Option<russh::keys::PublicKey>> {
+        Ok(self
+            .store
+            .ssh_host_key(&ssh::normalise_host(host), port)
+            .await?
+            .and_then(|key| ssh::decode_key(&key)))
+    }
+
+    /// Everything a tunnel needs besides its settings, for a connection that uses SSH.
+    async fn ssh_access(
+        &self,
+        target: &ConnectionTarget,
+        secret: SecretString,
+    ) -> AppResult<Option<SshAccess>> {
+        let Some(settings) = &target.ssh else {
+            return Ok(None);
+        };
+        Ok(Some(SshAccess {
+            secret,
+            known_key: self.known_host_key(&settings.host, settings.port).await?,
+        }))
+    }
+
     /// Runs a connection test as a cancellable task.
     async fn run_test(
         &self,
         request_id: &str,
         target: ConnectionTarget,
         password: SecretString,
+        ssh: Option<SshAccess>,
     ) -> AppResult<ConnectionTestResult> {
         self.jobs.register(request_id);
-        let task = tokio::spawn(async move { test_connection(&target, &password).await });
+        let task =
+            tokio::spawn(async move { test_connection(&target, &password, ssh.as_ref()).await });
         if !self.jobs.running_task(request_id, task.abort_handle()) {
             self.jobs.finish(request_id);
             return Err(AppError::cancelled());
@@ -126,10 +180,47 @@ impl AppState {
         let result = task.await;
         self.jobs.finish(request_id);
         match result {
-            Ok(outcome) => Ok(outcome),
+            Ok(outcome) => {
+                self.remember_host_key_prompt(&outcome);
+                Ok(outcome)
+            }
             Err(e) if e.is_cancelled() => Err(AppError::cancelled()),
             Err(e) => Err(AppError::internal("connection test task", e)),
         }
+    }
+
+    /// Keeps the SSH key a failed test asked about, so the user can trust exactly that key.
+    fn remember_host_key_prompt(&self, outcome: &ConnectionTestResult) {
+        if let ConnectionTestResult::Failed(failure) = outcome
+            && let Some(prompt) = &failure.ssh_host_key
+        {
+            self.pending_host_keys
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert((prompt.host.clone(), prompt.port), prompt.clone());
+        }
+    }
+
+    /// Validates the draft and gathers what a test needs, or the failure to show instead.
+    async fn prepare_test(
+        &self,
+        draft: &mut ConnectionDraft,
+        existing_id: Option<&str>,
+    ) -> AppResult<Result<(ConnectionTarget, SecretString, Option<SshAccess>), AppError>> {
+        if let Err(error) = draft.validate() {
+            return Ok(Err(error));
+        }
+        let Some(password) = self.resolve_password(draft, existing_id)? else {
+            return Ok(Err(AppError::new(
+                ErrorCategory::AuthenticationFailed,
+                "Enter the password for this user.",
+            )
+            .with_hint("The password is needed to connect.")));
+        };
+        let target = ConnectionTarget::from(&*draft);
+        let ssh_secret = self.resolve_ssh_secret(draft, existing_id)?;
+        let ssh = self.ssh_access(&target, ssh_secret).await?;
+        Ok(Ok((target, password, ssh)))
     }
 
     pub async fn test_connection(
@@ -142,20 +233,13 @@ impl AppState {
         if let Some(id) = &existing_id {
             validate_profile_id(id)?;
         }
-        if let Err(error) = draft.validate() {
-            return Ok(ConnectionTestResult::failed(error));
+        match self
+            .prepare_test(&mut draft, existing_id.as_deref())
+            .await?
+        {
+            Ok((target, password, ssh)) => self.run_test(request_id, target, password, ssh).await,
+            Err(error) => Ok(ConnectionTestResult::failed(error)),
         }
-        let Some(password) = self.resolve_password(&draft, existing_id.as_deref())? else {
-            return Ok(ConnectionTestResult::failed(
-                AppError::new(
-                    ErrorCategory::AuthenticationFailed,
-                    "Enter the password for this user.",
-                )
-                .with_hint("The password is needed to connect."),
-            ));
-        };
-        self.run_test(request_id, ConnectionTarget::from(&draft), password)
-            .await
     }
 
     /// Tests the connection and saves it only if the test succeeds.
@@ -171,24 +255,19 @@ impl AppState {
             // Editing must target an existing profile.
             self.store.get_profile(id).await?;
         }
-        if let Err(error) = draft.validate() {
-            return Ok(SaveConnectionResult {
-                test: ConnectionTestResult::failed(error),
-                profile: None,
-            });
-        }
-        let Some(password) = self.resolve_password(&draft, id.as_deref())? else {
-            return Ok(SaveConnectionResult {
-                test: ConnectionTestResult::failed(AppError::new(
-                    ErrorCategory::AuthenticationFailed,
-                    "Enter the password for this user.",
-                )),
-                profile: None,
-            });
+        let (target, password, ssh) = match self.prepare_test(&mut draft, id.as_deref()).await? {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                return Ok(SaveConnectionResult {
+                    test: ConnectionTestResult::failed(error),
+                    profile: None,
+                });
+            }
         };
+        let ssh_secret = ssh.as_ref().map(|a| a.secret.clone());
 
         let test = self
-            .run_test(request_id, ConnectionTarget::from(&draft), password.clone())
+            .run_test(request_id, target, password.clone(), ssh)
             .await?;
         if !test.is_ok() {
             return Ok(SaveConnectionResult {
@@ -199,18 +278,98 @@ impl AppState {
 
         let id = id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         self.secrets.store(&id, &password, draft.save_password)?;
+        // The SSH secret follows the same "Remember password" choice. Nothing to keep when the
+        // tunnel is off or the key has no passphrase.
+        let has_ssh_secret = match &ssh_secret {
+            Some(secret) if !secret.expose_secret().is_empty() => {
+                self.secrets
+                    .store_kind(SecretKind::Ssh, &id, secret, draft.save_password)?;
+                draft.save_password
+            }
+            _ => {
+                self.secrets.forget_kind(SecretKind::Ssh, &id)?;
+                false
+            }
+        };
         let profile = self
             .store
-            .upsert_profile(&id, &draft, draft.save_password)
+            .upsert_profile(&id, &draft, draft.save_password, has_ssh_secret)
             .await?;
         // Settings may have changed; the next use builds a fresh pool.
         self.pools.invalidate(&id).await;
         self.catalogs.invalidate(&id);
-        tracing::info!(profile = %id, env = draft.environment.as_str(), "connection saved");
+        tracing::info!(
+            profile = %id,
+            env = draft.environment.as_str(),
+            ssh = draft.ssh.enabled,
+            "connection saved"
+        );
         Ok(SaveConnectionResult {
             test,
             profile: Some(profile),
         })
+    }
+
+    /// Trusts the SSH server key the user was just shown for `host:port`. Only the exact key
+    /// that was presented and shown can be trusted; the fingerprint must match it.
+    pub async fn trust_ssh_host_key(
+        &self,
+        host: &str,
+        port: u16,
+        fingerprint: &str,
+    ) -> AppResult<()> {
+        let host = ssh::normalise_host(host);
+        let prompt = self
+            .pending_host_keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&(host.clone(), port))
+            .cloned()
+            .ok_or_else(|| {
+                AppError::invalid("There is no SSH server key waiting to be trusted.")
+                    .with_hint("Test the connection again to see the server's key.")
+            })?;
+        if prompt.fingerprint != fingerprint {
+            return Err(AppError::invalid(
+                "The SSH server key changed while you were looking at it.",
+            )
+            .with_hint("Test the connection again and check the new fingerprint."));
+        }
+        self.store
+            .trust_ssh_host_key(&host, port, &prompt.public_key)
+            .await?;
+        self.pending_host_keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&(host.clone(), port));
+        // Pools hold the old pinned key; rebuild them with the new one.
+        self.pools.invalidate_all().await;
+        tracing::warn!(
+            host = %host,
+            port,
+            fingerprint = %prompt.fingerprint,
+            replaced = prompt.previous_fingerprint.is_some(),
+            "ssh host key trusted"
+        );
+        Ok(())
+    }
+
+    /// Lets the user pick a private key file with the Windows file dialog.
+    pub async fn pick_key_file(&self, app: &tauri::AppHandle) -> AppResult<Option<String>> {
+        use tauri_plugin_dialog::DialogExt;
+        let mut dialog = app.dialog().file().set_title("Choose your SSH private key");
+        if let Some(home) = std::env::var_os("USERPROFILE") {
+            let ssh_dir = std::path::Path::new(&home).join(".ssh");
+            if ssh_dir.is_dir() {
+                dialog = dialog.set_directory(ssh_dir);
+            }
+        }
+        let chosen = tokio::task::spawn_blocking(move || dialog.blocking_pick_file())
+            .await
+            .map_err(|e| AppError::internal("file dialog", e))?;
+        Ok(chosen
+            .and_then(|f| f.into_path().ok())
+            .map(|p| p.to_string_lossy().into_owned()))
     }
 
     pub async fn delete_connection(&self, id: &str) -> AppResult<()> {
@@ -970,18 +1129,28 @@ impl AppState {
         validate_profile_id(profile_id)?;
         let profile = self.store.get_profile(profile_id).await?;
         let target = ConnectionTarget::from(&profile);
+        // The SSH secret may be legitimately empty (a key without a passphrase).
+        let ssh_secret = match &target.ssh {
+            Some(_) => self
+                .secrets
+                .get_kind(SecretKind::Ssh, profile_id)?
+                .unwrap_or_else(|| SecretString::from("")),
+            None => SecretString::from(""),
+        };
+        let ssh = self.ssh_access(&target, ssh_secret).await?;
         self.pools
-            .get_or_create(profile_id, &target, || self.secrets.require(profile_id))
+            .get_or_create(profile_id, &target, || {
+                Ok(Credentials {
+                    password: self.secrets.require(profile_id)?,
+                    ssh,
+                })
+            })
             .await
     }
 
     async fn client(&self, profile_id: &str) -> AppResult<deadpool_postgres::Object> {
-        self.pool(profile_id)
-            .await?
-            .pool
-            .get()
-            .await
-            .map_err(map_pool_error)
+        let handle = self.pool(profile_id).await?;
+        handle.pool.get().await.map_err(|e| handle.map_error(e))
     }
 
     /* ------------------------------------- schema ------------------------------------- */

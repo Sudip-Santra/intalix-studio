@@ -45,12 +45,15 @@ import {
 } from "./mock/sql";
 
 const profiles: ConnectionProfile[] = [];
+/** SSH servers whose (simulated) key the user trusted, as "host:port". */
+const trustedSshHosts = new Set<string>();
+const MOCK_FINGERPRINT = "SHA256:q0uM4k7hVZr1oYd3s2tXbN5e8wPpC6aLfJgH9iKmUvE";
 
 function fail(
   category: Extract<ConnectionTestResult, { ok: false }>["category"],
   message: string,
   hint: string | null,
-): ConnectionTestResult {
+): Extract<ConnectionTestResult, { ok: false }> {
   return { ok: false, category, message, hint, simulated: true };
 }
 
@@ -85,6 +88,32 @@ async function simulateTest(
       "The server certificate could not be verified.",
       "Provide the CA certificate that signed the server certificate, or ask your DBA for it.",
     );
+  }
+  if (d.ssh.enabled) {
+    const sshHost = d.ssh.host.trim().toLowerCase();
+    if (!trustedSshHosts.has(`${sshHost}:${d.ssh.port}`)) {
+      return {
+        ...fail(
+          "ssh_host_key_unknown",
+          `First connection to the SSH server ${d.ssh.host}:${d.ssh.port}.`,
+          "Check the key fingerprint with your server administrator, then trust it.",
+        ),
+        sshHostKey: {
+          host: sshHost,
+          port: d.ssh.port,
+          algorithm: "ssh-ed25519",
+          fingerprint: MOCK_FINGERPRINT,
+          previousFingerprint: null,
+        },
+      };
+    }
+    if (d.ssh.auth === "password" && d.ssh.secret === "wrong") {
+      return fail(
+        "ssh_auth_failed",
+        `The SSH server rejected the password for user "${d.ssh.username}".`,
+        "Check the SSH user and password, and that password sign-in is allowed.",
+      );
+    }
   }
   const hasPassword =
     d.password.length > 0 ||
@@ -129,11 +158,16 @@ export const mockClient: IntalixClient = {
 
       const now = new Date().toISOString();
       const existing = id ? profiles.find((p) => p.id === id) : undefined;
-      const { password, savePassword, ...rest } = d;
+      const { password, savePassword, ssh, ...rest } = d;
+      const { secret, ...sshRest } = ssh;
       const profile: ConnectionProfile = {
         ...rest,
         id: existing?.id ?? crypto.randomUUID(),
         hasStoredPassword: savePassword && (password.length > 0 || !!existing?.hasStoredPassword),
+        ssh: {
+          ...sshRest,
+          hasStoredSecret: ssh.enabled && savePassword && (secret.length > 0 || !!existing?.ssh.hasStoredSecret),
+        },
         createdAt: existing?.createdAt ?? now,
         lastConnectedAt: now,
       };
@@ -150,6 +184,17 @@ export const mockClient: IntalixClient = {
 
     async disconnect() {
       await wait(50);
+    },
+
+    async trustHostKey(host, port, fingerprint) {
+      await wait(80);
+      if (fingerprint !== MOCK_FINGERPRINT) throw new Error("Fingerprint does not match");
+      trustedSshHosts.add(`${host.toLowerCase()}:${port}`);
+    },
+
+    async pickKeyFile() {
+      await wait(50);
+      return null;
     },
   },
 

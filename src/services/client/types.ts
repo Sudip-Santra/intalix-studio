@@ -15,6 +15,48 @@ export type Environment = (typeof ENVIRONMENTS)[number];
 export const SSL_MODES = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
+export const SSH_AUTH_METHODS = ["key", "password"] as const;
+/** How Intalix signs in to the SSH server: a private key file, or a password. */
+export type SshAuthMethod = (typeof SSH_AUTH_METHODS)[number];
+
+/** Optional SSH tunnel. The database host and port are then reached from the SSH server. */
+export interface SshDraft {
+  enabled: boolean;
+  host: string;
+  port: number;
+  username: string;
+  auth: SshAuthMethod;
+  /** Private key file (OpenSSH, PEM or PuTTY .ppk). Used when `auth` is "key". */
+  keyPath: string;
+  /**
+   * The SSH password, or the key's passphrase. Empty keeps the stored one when editing, or
+   * means the key has no passphrase. Like the database password, never sent back.
+   */
+  secret: string;
+}
+
+export interface SshProfile {
+  enabled: boolean;
+  host: string;
+  port: number;
+  username: string;
+  auth: SshAuthMethod;
+  keyPath: string;
+  hasStoredSecret: boolean;
+}
+
+/** The SSH server key the user is asked to confirm after a connection test. */
+export interface HostKeyPrompt {
+  host: string;
+  port: number;
+  /** e.g. "ssh-ed25519" */
+  algorithm: string;
+  /** "SHA256:…", as OpenSSH prints it. */
+  fingerprint: string;
+  /** The fingerprint trusted earlier, when the server's key has changed. */
+  previousFingerprint: string | null;
+}
+
 export interface ConnectionDraft {
   name: string;
   environment: Environment;
@@ -31,6 +73,7 @@ export interface ConnectionDraft {
   queryTimeoutSecs: number;
   maxConnections: number;
   applicationName: string;
+  ssh: SshDraft;
 }
 
 export interface ConnectionProfile {
@@ -48,6 +91,7 @@ export interface ConnectionProfile {
   maxConnections: number;
   applicationName: string;
   hasStoredPassword: boolean;
+  ssh: SshProfile;
   createdAt: string;
   lastConnectedAt: string | null;
 }
@@ -59,6 +103,10 @@ export type ErrorCategory =
   | "database_not_found"
   | "tls_error"
   | "timeout"
+  | "ssh_failed"
+  | "ssh_auth_failed"
+  | "ssh_host_key_unknown"
+  | "ssh_host_key_changed"
   | "query_rejected"
   | "syntax_error"
   | "undefined_object"
@@ -89,6 +137,8 @@ export type ConnectionTestResult =
       message: string;
       hint: string | null;
       simulated: boolean;
+      /** Present when the user must confirm the SSH server's key. */
+      sshHostKey?: HostKeyPrompt;
     };
 
 export interface SaveConnectionResult {
@@ -621,6 +671,10 @@ export interface IntalixClient {
     remove(id: string): Promise<void>;
     /** Closes pooled connections for a profile. */
     disconnect(id: string): Promise<void>;
+    /** Trusts the SSH server key shown after a test. The fingerprint must match what was shown. */
+    trustHostKey(host: string, port: number, fingerprint: string): Promise<void>;
+    /** Opens the file dialog to choose a private key. Null when cancelled or unavailable. */
+    pickKeyFile(): Promise<string | null>;
   };
   schema: {
     database(connectionId: string): Promise<DatabaseInfo>;
