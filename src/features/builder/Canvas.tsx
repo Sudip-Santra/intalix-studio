@@ -283,7 +283,7 @@ export function Canvas({
                 aria-label={`Edit the join between ${left ? tableLabel(left) : ""} and ${right ? tableLabel(right) : ""}`}
                 style={{ left: line.midX, top: line.midY }}
                 className={cn(
-                  "absolute z-10 flex h-5 -translate-x-1/2 -translate-y-1/2 items-center gap-1 border bg-surface px-1.5 text-[10.5px] font-medium outline-none focus-visible:shadow-[0_0_0_1px_var(--primary)]",
+                  "absolute z-10 flex h-5 -translate-x-1/2 -translate-y-1/2 items-center gap-1 border bg-surface px-1.5 text-[10.5px] font-medium whitespace-nowrap outline-none focus-visible:shadow-[0_0_0_1px_var(--primary)]",
                   bad
                     ? "border-danger text-danger"
                     : j.id === selectedJoin
@@ -291,7 +291,7 @@ export function Canvas({
                       : "border-border-strong text-muted-foreground hover:text-foreground",
                 )}
               >
-                {bad ? <AlertTriangle className="size-3" /> : <Link2 className="size-3" />}
+                {bad ? <AlertTriangle className="size-3 shrink-0" /> : <Link2 className="size-3 shrink-0" />}
                 {JOIN_SHORT[j.kind]}
               </button>
             </Tooltip>
