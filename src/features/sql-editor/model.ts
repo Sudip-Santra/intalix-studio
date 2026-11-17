@@ -106,8 +106,8 @@ export function syncVariables(
   const inList = new Set<string>();
   for (const r of references) {
     used.set(r.name, [...(used.get(r.name) ?? []), r.part]);
-    // `IN ({{x}})` and `= ANY({{x}})` take a list.
-    if (/\b(any|in)\s*\(\s*$/i.test(sql.slice(Math.max(0, r.from - 20), r.from))) inList.add(r.name);
+    // `IN ({{x}})`, `IN {{x}}` and `= ANY({{x}})` take a list.
+    if (/\b(any\s*\(|in\s*\(?)\s*$/i.test(sql.slice(Math.max(0, r.from - 20), r.from))) inList.add(r.name);
   }
 
   let changed = false;

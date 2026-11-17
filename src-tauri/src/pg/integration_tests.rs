@@ -1163,3 +1163,112 @@ async fn connects_queries_and_cancels_through_an_ssh_tunnel() {
     let one: i32 = client.query_one("SELECT 1", &[]).await.unwrap().get(0);
     assert_eq!(one, 1);
 }
+
+/// Multi-select values from a large table: the index skip scan and plain DISTINCT give the
+/// same sorted values; search finds values past the 1,000 cut; the limit marks truncation.
+#[tokio::test]
+async fn column_values_are_fast_and_searchable_on_large_tables() {
+    use crate::lang::columns::ColumnRef;
+    use crate::pg::values::distinct_values;
+
+    let Some(env) = env() else { return };
+    let admin = admin(&env).await;
+    admin
+        .batch_execute(
+            "DROP SCHEMA IF EXISTS intalix_vals CASCADE;
+             CREATE SCHEMA intalix_vals;
+             CREATE TABLE intalix_vals.products (id bigint, status text, code text);
+             INSERT INTO intalix_vals.products
+               SELECT g,
+                      (ARRAY['Synthesis On Demand','In Stock','Discontinued','Back_Order 50%'])[g % 4 + 1],
+                      'P' || lpad((g % 5000)::text, 5, '0')
+               FROM generate_series(1, 500000) g;
+             INSERT INTO intalix_vals.products VALUES (0, NULL, NULL);
+             CREATE INDEX products_status_idx ON intalix_vals.products (status);
+             ANALYZE intalix_vals.products;",
+        )
+        .await
+        .unwrap();
+
+    let pools = Pools::new();
+    let password = env.password.clone();
+    let handle = pools
+        .get_or_create("it-vals", &env.target, move || {
+            Ok(crate::pg::connect::Credentials {
+                password,
+                ssh: None,
+            })
+        })
+        .await
+        .unwrap();
+    let jobs = Jobs::default();
+    let column = |name: &str| ColumnRef {
+        schema: "intalix_vals".into(),
+        table: "products".into(),
+        column: name.into(),
+    };
+    let values = async |c: &ColumnRef, search: Option<&str>, limit: u32| {
+        jobs.register("vals");
+        let r = distinct_values(&handle, &jobs, "vals", c, search, limit).await;
+        jobs.finish("vals");
+        let set = r.unwrap().unwrap();
+        let texts: Vec<String> = set
+            .rows
+            .iter()
+            .map(|row| match &row[0] {
+                Cell::Text { v, .. } => v.clone(),
+                other => panic!("unexpected cell {other:?}"),
+            })
+            .collect();
+        (texts, set.truncated)
+    };
+
+    // Indexed: skip scan, sorted, no NULL, quick even over half a million rows.
+    let started = std::time::Instant::now();
+    let (status, cut) = values(&column("status"), None, 1000).await;
+    let indexed_time = started.elapsed();
+    assert_eq!(
+        status,
+        [
+            "Back_Order 50%",
+            "Discontinued",
+            "In Stock",
+            "Synthesis On Demand"
+        ]
+    );
+    assert!(!cut);
+    assert!(indexed_time < Duration::from_secs(2), "{indexed_time:?}");
+
+    // Search is case-insensitive and treats % and _ literally.
+    assert_eq!(
+        values(&column("status"), Some("stock"), 1000).await.0,
+        ["In Stock"]
+    );
+    assert_eq!(
+        values(&column("status"), Some("_order 50%"), 1000).await.0,
+        ["Back_Order 50%"]
+    );
+    assert!(values(&column("status"), Some("%"), 1000).await.0.len() == 1);
+
+    // The limit marks the list as cut.
+    let (two, cut) = values(&column("status"), None, 2).await;
+    assert_eq!(two.len(), 2);
+    assert!(cut);
+
+    // Not indexed: plain DISTINCT, same contract; search reaches values past the 1,000 cut.
+    let (codes, cut) = values(&column("code"), None, 1000).await;
+    assert_eq!(codes.len(), 1000);
+    assert!(cut);
+    assert_eq!(codes[0], "P00000");
+    assert_eq!(
+        values(&column("code"), Some("p04999"), 1000).await.0,
+        ["P04999"]
+    );
+
+    drop(handle);
+    pools.invalidate("it-vals").await;
+    admin
+        .batch_execute("DROP SCHEMA intalix_vals CASCADE")
+        .await
+        .unwrap();
+}

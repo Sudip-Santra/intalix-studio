@@ -36,24 +36,26 @@ function load(key: string, request: () => Promise<VariableOptionsOutcome>, refre
  * - a fixed list, as written by the author;
  * - a lookup query's rows (debounced while the query is edited);
  * - for a Multi-select without a list, the distinct values of the column it is compared with
- *   in `sql`, loaded only while `active` (the dropdown is open).
+ *   in `sql`, loaded only while `active` (the dropdown is open); with `search`, only the
+ *   values containing it, found by the database (debounced while typing).
  */
-export function useVariableOptions(connectionId: string, def: VariableDef, sql = "", active = true) {
+export function useVariableOptions(connectionId: string, def: VariableDef, sql = "", active = true, search = "") {
   const source = def.options;
   const lookupSql = source?.source === "query" ? source.sql.trim() : "";
   const fromColumn = def.type === "multi_enum" && source == null;
+  const needle = fromColumn ? search.trim() : "";
 
   const key = lookupSql
     ? `${connectionId}\u0000q\u0000${lookupSql}`
     : fromColumn && sql.trim()
-      ? `${connectionId}\u0000c\u0000${def.name}\u0000${sql}`
+      ? `${connectionId}\u0000c\u0000${def.name}\u0000${needle}\u0000${sql}`
       : "";
   const request = useCallback(
     (): Promise<VariableOptionsOutcome> =>
       lookupSql
         ? client.sql.variableOptions(connectionId, lookupSql)
-        : client.sql.columnValues(connectionId, sql, def.name),
-    [connectionId, lookupSql, sql, def.name],
+        : client.sql.columnValues(connectionId, sql, def.name, needle || undefined),
+    [connectionId, lookupSql, sql, def.name, needle],
   );
   const [state, setState] = useState<OptionsState>({ status: "idle", options: [] });
 
@@ -79,13 +81,13 @@ export function useVariableOptions(connectionId: string, def: VariableDef, sql =
       () => {
         cancel = fetch(false);
       },
-      lookupSql ? 500 : 0,
+      lookupSql ? 500 : needle ? 250 : 0,
     );
     return () => {
       clearTimeout(timer);
       cancel?.();
     };
-  }, [fetch, enabled, lookupSql]);
+  }, [fetch, enabled, lookupSql, needle]);
 
   if (source?.source === "list") {
     return {

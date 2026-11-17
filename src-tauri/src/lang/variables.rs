@@ -620,44 +620,57 @@ pub fn reference_part(
     }
 }
 
-/// A `[NOT] IN ({{variable}})` written around a single variable.
+/// A `[NOT] IN ({{variable}})` written around a single variable, or the same without the
+/// parentheses, `[NOT] IN {{variable}}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InList {
-    /// Character range from `NOT`/`IN` to the closing `)`.
+    /// Character range from `NOT`/`IN` to the closing `)` (or the variable when bare).
     pub start: usize,
     pub end: usize,
     pub variable_start: usize,
     pub negated: bool,
+    /// Written without parentheses: `IN {{x}}`.
+    pub bare: bool,
 }
 
-/// Every `[NOT] IN ( {{x}} )` in the SQL.
+/// Every `[NOT] IN ( {{x}} )` and `[NOT] IN {{x}}` in the SQL.
 ///
 /// # Examples
 /// - `status IN ({{s}})` → one list, not negated
 /// - `status NOT IN ({{s}})` → negated, starting at `NOT`
+/// - `status IN {{s}}` → one list, bare
 /// - `status IN ({{s}}, 'x')` → none (more than the variable inside)
 pub fn in_lists(lexed: &Lexed) -> Vec<InList> {
     let t = lexed.significant();
+    let is_in = |i: usize| lexed.word(&t[i]).as_deref() == Some("in");
     let mut out = Vec::new();
-    for i in 2..t.len().saturating_sub(1) {
-        if t[i].kind != Kind::Variable
-            || t[i - 1].kind != Kind::LParen
-            || t[i + 1].kind != Kind::RParen
-            || lexed.word(&t[i - 2]).as_deref() != Some("in")
-        {
+    for i in 1..t.len() {
+        if t[i].kind != Kind::Variable {
             continue;
         }
-        let negated = i >= 3 && lexed.word(&t[i - 3]).as_deref() == Some("not");
-        let start = if negated {
-            t[i - 3].start
+        let (in_at, end, bare) = if is_in(i - 1) {
+            (i - 1, t[i].end, true)
+        } else if i >= 2
+            && t[i - 1].kind == Kind::LParen
+            && t.get(i + 1).is_some_and(|n| n.kind == Kind::RParen)
+            && is_in(i - 2)
+        {
+            (i - 2, t[i + 1].end, false)
         } else {
-            t[i - 2].start
+            continue;
+        };
+        let negated = in_at >= 1 && lexed.word(&t[in_at - 1]).as_deref() == Some("not");
+        let start = if negated {
+            t[in_at - 1].start
+        } else {
+            t[in_at].start
         };
         out.push(InList {
             start,
-            end: t[i + 1].end,
+            end,
             variable_start: t[i].start,
             negated,
+            bare,
         });
     }
     out
@@ -720,11 +733,12 @@ pub fn compile(
                 "reference without a slot",
             ));
         };
-        // `col IN ({{list}})` becomes `col = ANY(<list>)` (NOT IN → `<> ALL`).
-        let list = lists
-            .iter()
-            .find(|l| l.variable_start == token.start)
-            .filter(|_| slots[index].is_array());
+        // `col IN ({{list}})` and `col IN {{list}}` become `col = ANY(<list>)`
+        // (NOT IN → `<> ALL`).
+        let around = lists.iter().find(|l| l.variable_start == token.start);
+        let list = around.filter(|_| slots[index].is_array());
+        // A single value written as `IN {{x}}` still needs the parentheses SQL requires.
+        let bare_single = list.is_none() && around.is_some_and(|l| l.bare);
         let (source_start, source_end) =
             list.map_or((token.start, token.end), |l| (l.start, l.end));
         let before: String = lexed.chars[copied_to..source_start].iter().collect();
@@ -743,6 +757,7 @@ pub fn compile(
         let text = match list {
             Some(l) if l.negated => format!("<> ALL({text})"),
             Some(_) => format!("= ANY({text})"),
+            None if bare_single => format!("(({text}))"),
             None => format!("({text})"),
         };
         let len = text.chars().count();
@@ -954,6 +969,25 @@ mod tests {
         .unwrap();
         let compiled = compile(&lexed, &slots, &[Placeholder::Infer], &[]).unwrap();
         assert_eq!(compiled.sql, "SELECT 1 WHERE r IN (($1))");
+
+        // Without parentheses, as people often write it.
+        let Prepared { lexed, slots, .. } = prepare(
+            "SELECT 1 FROM t WHERE s IN {{status}} AND r NOT IN {{status}} AND q IN {{region}}",
+            &defs(),
+            &BTreeSet::new(),
+        )
+        .unwrap();
+        let compiled = compile(
+            &lexed,
+            &slots,
+            &[Placeholder::Infer, Placeholder::Infer],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            compiled.sql,
+            "SELECT 1 FROM t WHERE s = ANY($1) AND r <> ALL($1) AND q IN (($2))"
+        );
     }
 
     #[test]

@@ -284,9 +284,16 @@ pub async fn sql_column_values(
     connection_id: String,
     sql: String,
     variable: String,
+    search: Option<String>,
 ) -> AppResult<OptionsOutcome> {
     state
-        .column_values(&request_id, &connection_id, &sql, &variable)
+        .column_values(
+            &request_id,
+            &connection_id,
+            &sql,
+            &variable,
+            search.as_deref(),
+        )
         .await
 }
 

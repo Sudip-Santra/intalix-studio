@@ -256,9 +256,14 @@ function MultiEnumField({
 }) {
   // Column values load when the dropdown opens, from the query as it is now.
   const [open, setOpen] = useState(false);
-  const { state } = useVariableOptions(connectionId, def, sql, open);
   const [search, setSearch] = useState("");
-  const labels = new Map(state.options.map((o) => [o.value, optionLabel(o)]));
+  const query = search.trim().toLowerCase();
+  const { state: all } = useVariableOptions(connectionId, def, sql, open);
+  // The first 1,000 values are searched here; beyond that the database searches all of them.
+  const searchServer = all.status === "ready" && all.truncated && query !== "";
+  const { state: found } = useVariableOptions(connectionId, def, sql, open && searchServer, search);
+  const state = searchServer ? found : all;
+  const labels = new Map(all.options.map((o) => [o.value, optionLabel(o)]));
   const summary =
     value.length === 0
       ? def.required
@@ -267,10 +272,12 @@ function MultiEnumField({
       : value.length <= 2
         ? value.map((v) => labels.get(v) ?? v).join(", ")
         : `${value.length} selected`;
-  const query = search.trim().toLowerCase();
-  const shown = query
-    ? state.options.filter((o) => optionLabel(o).toLowerCase().includes(query) || o.value.toLowerCase().includes(query))
-    : state.options;
+  const shown =
+    query && !searchServer
+      ? state.options.filter(
+          (o) => optionLabel(o).toLowerCase().includes(query) || o.value.toLowerCase().includes(query),
+        )
+      : state.options;
   const toggle = (v: string, on: boolean) => onChange(on ? [...value, v] : value.filter((x) => x !== v));
 
   return (
@@ -313,13 +320,13 @@ function MultiEnumField({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[280px] p-0">
-        {state.status === "ready" && state.column && (
+        {all.status === "ready" && all.column && (
           <p className="truncate border-b border-border px-2.5 py-1.5 text-[11px] text-subtle-foreground">
-            Values of <span className="font-mono text-muted-foreground">{state.column}</span>
-            {state.truncated && " (first 1,000)"}
+            Values of <span className="font-mono text-muted-foreground">{all.column}</span>
+            {all.truncated && (searchServer ? " (searching all)" : " (first 1,000, search for more)")}
           </p>
         )}
-        {state.options.length > 8 && (
+        {all.options.length > 8 && (
           <div className="border-b border-border p-1.5">
             <Input
               autoFocus
@@ -343,14 +350,14 @@ function MultiEnumField({
               <span className="truncate">{optionLabel(o)}</span>
             </DropdownMenuCheckboxItem>
           ))}
-          {state.options.length === 0 && (
+          {state.options.length === 0 && !(searchServer && state.status === "ready") && (
             <OptionsStatus status={state.status} message={state.status === "error" ? state.message : undefined} />
           )}
-          {state.options.length > 0 && shown.length === 0 && (
+          {(searchServer ? state.status === "ready" : state.options.length > 0) && shown.length === 0 && (
             <DropdownMenuLabel className="font-normal">No match</DropdownMenuLabel>
           )}
         </div>
-        {state.options.length > 1 && (
+        {!searchServer && state.options.length > 1 && (
           <div className="flex border-t border-border text-xs">
             <button
               type="button"

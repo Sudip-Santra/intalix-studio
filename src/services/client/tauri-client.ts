@@ -140,7 +140,7 @@ export const tauriClient: IntalixClient = {
     run: (connectionId, sql, variables, values, { rowLimit }, signal) =>
       cancellable("sql_run", { connectionId, sql, variables, values, rowLimit }, signal),
     variableOptions: (connectionId, sql, signal) => cancellable("sql_variable_options", { connectionId, sql }, signal),
-    columnValues: (connectionId, sql, variable, signal) =>
-      cancellable("sql_column_values", { connectionId, sql, variable }, signal),
+    columnValues: (connectionId, sql, variable, search, signal) =>
+      cancellable("sql_column_values", { connectionId, sql, variable, search: search || null }, signal),
   },
 };

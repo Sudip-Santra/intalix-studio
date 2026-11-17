@@ -612,35 +612,56 @@ impl AppState {
     }
 
     /// Distinct values of the column a Multi-select variable is compared with in `sql`,
-    /// e.g. `status` in `WHERE status IN ({{status}})`.
+    /// e.g. `status` in `WHERE status IN ({{status}})` or `WHERE status IN {{status}}`.
+    /// With `search`, only values containing that text, so any value of a large column can
+    /// be found even when the full list is cut at 1,000.
     pub async fn column_values(
         &self,
         request_id: &str,
         profile_id: &str,
         sql: &str,
         variable: &str,
+        search: Option<&str>,
     ) -> AppResult<OptionsOutcome> {
         check_sql_size(sql)?;
         let catalog = self.hint_catalog(profile_id).await?;
+        let failed = |e: AppError| OptionsOutcome::Failed(QueryFailure::from_error(e, 0));
         let Some(column) = compared_column(&lex(sql), &catalog, &variable.to_lowercase()) else {
-            return Ok(OptionsOutcome::Failed(QueryFailure::from_error(
+            return Ok(failed(
                 AppError::invalid(format!(
                     "Couldn't tell which column {{{{{variable}}}}} filters."
                 ))
                 .with_hint(format!(
                     "Compare it with a table column, e.g. status IN ({{{{{variable}}}}})."
                 )),
-                0,
-            )));
+            ));
         };
-        let values_sql = column.distinct_values_sql(MAX_LOOKUP_OPTIONS);
-        let mut outcome = self
-            .variable_options(request_id, profile_id, &values_sql)
+        let result = self
+            .pooled_request(
+                request_id,
+                profile_id,
+                async |handle| {
+                    crate::pg::values::distinct_values(
+                        handle,
+                        &self.jobs,
+                        request_id,
+                        &column,
+                        search,
+                        MAX_LOOKUP_OPTIONS,
+                    )
+                    .await
+                },
+                Err,
+            )
             .await?;
-        if let OptionsOutcome::Ok(success) = &mut outcome {
-            success.column = Some(column.label());
-        }
-        Ok(outcome)
+        Ok(match result {
+            Err(error) => failed(error),
+            Ok(set) => {
+                let mut success = options_from(&set);
+                success.column = Some(column.label());
+                OptionsOutcome::Ok(success)
+            }
+        })
     }
 
     /// Runs an enum variable's lookup query. Column 1 is the value, column 2 (optional) the
@@ -670,26 +691,7 @@ impl AppState {
             .await?;
         Ok(match outcome {
             QueryOutcome::Failed(f) => OptionsOutcome::Failed(f),
-            QueryOutcome::Ok(success) => {
-                let mut seen = std::collections::BTreeSet::new();
-                let options = success
-                    .result
-                    .rows
-                    .iter()
-                    .filter_map(|row| {
-                        let value = cell_text(row.first()?)?;
-                        let label = row.get(1).and_then(cell_text).unwrap_or_default();
-                        seen.insert(value.clone())
-                            .then_some(OptionItem { value, label })
-                    })
-                    .collect();
-                OptionsOutcome::Ok(OptionsSuccess {
-                    ok: true,
-                    options,
-                    truncated: success.result.truncated,
-                    column: None,
-                })
-            }
+            QueryOutcome::Ok(success) => OptionsOutcome::Ok(options_from(&success.result)),
         })
     }
 
@@ -1272,6 +1274,28 @@ fn check_sql_size(sql: &str) -> AppResult<()> {
 }
 
 /// A cell as filter-choice text; `None` for NULL and values that can't be a choice.
+/// Filter choices from a result: column 1 is the value, column 2 (optional) the label.
+/// Repeated values are dropped.
+fn options_from(result: &crate::model::QueryResultSet) -> OptionsSuccess {
+    let mut seen = std::collections::BTreeSet::new();
+    let options = result
+        .rows
+        .iter()
+        .filter_map(|row| {
+            let value = cell_text(row.first()?)?;
+            let label = row.get(1).and_then(cell_text).unwrap_or_default();
+            seen.insert(value.clone())
+                .then_some(OptionItem { value, label })
+        })
+        .collect();
+    OptionsSuccess {
+        ok: true,
+        options,
+        truncated: result.truncated,
+        column: None,
+    }
+}
+
 fn cell_text(cell: &Cell) -> Option<String> {
     match cell {
         Cell::Null | Cell::Bytes { .. } | Cell::Unsupported { .. } => None,

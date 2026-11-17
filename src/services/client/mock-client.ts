@@ -407,9 +407,12 @@ export const mockClient: IntalixClient = {
     run: (_connectionId, sql, variables, values, { rowLimit }, signal) =>
       mockRun(sql, variables, values, rowLimit, signal),
     variableOptions: (_connectionId, sql, signal) => mockVariableOptions(sql, signal),
-    columnValues: async (_connectionId, _sql, variable, signal) => {
+    columnValues: async (_connectionId, _sql, variable, search, signal) => {
       const outcome = await mockVariableOptions("SELECT 1", signal);
-      return outcome.ok ? { ...outcome, column: `public.simulated.${variable}` } : outcome;
+      if (!outcome.ok) return outcome;
+      const needle = search?.trim().toLowerCase() ?? "";
+      const options = needle ? outcome.options.filter((o) => o.value.toLowerCase().includes(needle)) : outcome.options;
+      return { ...outcome, options, column: `public.simulated.${variable}` };
     },
   },
 };

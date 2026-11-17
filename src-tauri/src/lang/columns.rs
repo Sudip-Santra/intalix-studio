@@ -2,7 +2,8 @@
 //! that column's distinct values without any setup.
 //!
 //! Recognised shapes (the column may be qualified by an alias, table or schema):
-//! `col IN ({{x}})`, `col NOT IN ({{x}})`, `col = ANY({{x}})`, `col = {{x}}`, `col <> {{x}}`.
+//! `col IN ({{x}})`, `col IN {{x}}`, `col NOT IN ({{x}})`, `col = ANY({{x}})`, `col = {{x}}`,
+//! `col <> {{x}}`.
 
 use crate::lang::catalog::Catalog;
 use crate::lang::lexer::{Kind, Lexed};
@@ -22,15 +23,60 @@ impl ColumnRef {
         format!("{}.{}.{}", self.schema, self.table, self.column)
     }
 
-    /// Read-only query for the column's distinct non-null values, identifiers quoted.
-    pub fn distinct_values_sql(&self, limit: u32) -> String {
+    /// Read-only query for the column's distinct non-null values, sorted, identifiers quoted.
+    /// At most `limit + 1` rows, so the caller can tell the list was cut.
+    ///
+    /// - `indexed`: a plain B-tree index leads with this column, so the values are read by
+    ///   hopping through the index, one probe per distinct value (a "skip scan"). This stays
+    ///   fast on tables of any size, where `SELECT DISTINCT` would read every row.
+    /// - `search`: the query takes `$1`, an `ILIKE` pattern matched against the value as text.
+    ///
+    /// # Examples
+    /// - not indexed, no search → `SELECT DISTINCT "c" FROM "s"."t" WHERE "c" IS NOT NULL ORDER BY 1 LIMIT 1001`
+    /// - indexed → `WITH RECURSIVE v(x) AS (…) SELECT x FROM v WHERE x IS NOT NULL LIMIT 1001`
+    pub fn values_sql(&self, indexed: bool, search: bool, limit: u32) -> String {
         let col = quote_ident(&self.column);
-        format!(
-            "SELECT DISTINCT {col} FROM {}.{} WHERE {col} IS NOT NULL ORDER BY 1 LIMIT {limit}",
-            quote_ident(&self.schema),
-            quote_ident(&self.table),
-        )
+        let rel = format!("{}.{}", quote_ident(&self.schema), quote_ident(&self.table));
+        let rows = u64::from(limit) + 1;
+        if indexed {
+            let filter = if search { " AND x::text ILIKE $1" } else { "" };
+            format!(
+                "WITH RECURSIVE v(x) AS (\
+                 (SELECT {col} FROM {rel} WHERE {col} IS NOT NULL ORDER BY {col} LIMIT 1) \
+                 UNION ALL \
+                 SELECT (SELECT {col} FROM {rel} WHERE {col} > v.x ORDER BY {col} LIMIT 1) \
+                 FROM v WHERE v.x IS NOT NULL) \
+                 SELECT x FROM v WHERE x IS NOT NULL{filter} LIMIT {rows}"
+            )
+        } else {
+            let filter = if search {
+                format!(" AND {col}::text ILIKE $1")
+            } else {
+                String::new()
+            };
+            format!(
+                "SELECT DISTINCT {col} FROM {rel} WHERE {col} IS NOT NULL{filter} ORDER BY 1 LIMIT {rows}"
+            )
+        }
     }
+}
+
+/// An `ILIKE` pattern that finds `text` anywhere, with `%`, `_` and `\` taken literally.
+///
+/// # Examples
+/// - `ship` → `%ship%`
+/// - `50%_off` → `%50\%\_off%` (backslash-escaped)
+pub fn contains_pattern(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('%');
+    for c in text.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('%');
+    out
 }
 
 /// The column the first reference to `name` is compared with, resolved through the
@@ -43,7 +89,12 @@ pub fn compared_column(lexed: &Lexed, catalog: &Catalog, name: &str) -> Option<C
 
     // Walk left over `(`, ANY/ALL/SOME, IN, NOT and the comparison operator.
     let mut j = at.checked_sub(1)?;
-    if tokens[j].kind == Kind::LParen {
+    if lexed.word(&tokens[j]).as_deref() == Some("in") {
+        // `col IN {{x}}`, without parentheses.
+        if j >= 1 && lexed.word(&tokens[j - 1]).as_deref() == Some("not") {
+            j -= 1;
+        }
+    } else if tokens[j].kind == Kind::LParen {
         j = j.checked_sub(1)?;
         let w = lexed.word(&tokens[j]);
         if matches!(w.as_deref(), Some("any" | "all" | "some")) {
@@ -172,6 +223,18 @@ mod tests {
             Some("public.customers.Grade")
         );
         assert_eq!(
+            found("SELECT * FROM sales.orders WHERE status IN {{s}}", "s").as_deref(),
+            Some("sales.orders.status")
+        );
+        assert_eq!(
+            found(
+                "SELECT * FROM sales.orders o WHERE o.status NOT IN {{s}}",
+                "s"
+            )
+            .as_deref(),
+            Some("sales.orders.status")
+        );
+        assert_eq!(
             found(
                 "SELECT * FROM customers p JOIN sales.orders o ON o.id = p.id WHERE status IN ({{s}})",
                 "s"
@@ -208,11 +271,30 @@ mod tests {
             table: "Odd \"T\"".into(),
             column: "Grade".into(),
         };
-        let sql = c.distinct_values_sql(1000);
         assert_eq!(
-            sql,
-            "SELECT DISTINCT \"Grade\" FROM \"public\".\"Odd \"\"T\"\"\" WHERE \"Grade\" IS NOT NULL ORDER BY 1 LIMIT 1000"
+            c.values_sql(false, false, 1000),
+            "SELECT DISTINCT \"Grade\" FROM \"public\".\"Odd \"\"T\"\"\" WHERE \"Grade\" IS NOT NULL ORDER BY 1 LIMIT 1001"
         );
-        assert!(crate::pg::policy::check_read_only(&sql).is_ok());
+        assert!(
+            c.values_sql(false, true, 10)
+                .contains("\"Grade\"::text ILIKE $1")
+        );
+        let skip = c.values_sql(true, true, 10);
+        assert!(skip.starts_with("WITH RECURSIVE v(x) AS ("));
+        assert!(skip.contains("WHERE \"Grade\" > v.x ORDER BY \"Grade\" LIMIT 1"));
+        assert!(skip.ends_with("x::text ILIKE $1 LIMIT 11"));
+        for indexed in [false, true] {
+            for search in [false, true] {
+                assert!(
+                    crate::pg::policy::check_read_only(&c.values_sql(indexed, search, 5)).is_ok()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn search_patterns_are_literal() {
+        assert_eq!(contains_pattern("ship"), "%ship%");
+        assert_eq!(contains_pattern(r"50%_off\"), r"%50\%\_off\\%");
     }
 }

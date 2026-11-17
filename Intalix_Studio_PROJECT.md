@@ -1431,15 +1431,25 @@ this section wins.
     takes a fixed list (`value | Label` per line) or a read-only lookup
     query (column 1 value, optional column 2 label, up to 1,000).
 -   **Multi-select (user decision, 2026-11-13):** no setup. Write
-    `col IN ({{x}})` (or `col = ANY({{x}})`); the Value dropdown lists
-    the distinct values of that column (`SELECT DISTINCT … LIMIT 1000`,
-    loaded when the dropdown opens) and several can be ticked. The
-    backend (`src-tauri/src/lang/columns.rs`) finds the column through
-    the statement's tables and aliases; it gives a clear message when it
-    can't (expressions, CTE columns). `IN ({{x}})` is compiled to
-    `= ANY(…)` and `NOT IN ({{x}})` to `<> ALL(…)`. A reference inside
-    `IN (` or `ANY(` is auto-created as Multi-select. Command
-    `sql_column_values`.
+    `col IN ({{x}})`, `col IN {{x}}` (parentheses optional, 2026-11-17)
+    or `col = ANY({{x}})`; the Value dropdown lists the distinct values
+    of that column (first 1,000, loaded when the dropdown opens) and
+    several can be ticked. The backend (`src-tauri/src/lang/columns.rs`)
+    finds the column through the statement's tables and aliases; it
+    gives a clear message when it can't (expressions, CTE columns).
+    `IN ({{x}})` / `IN {{x}}` compile to `= ANY(…)` and `NOT IN` to
+    `<> ALL(…)`. A reference inside `IN (` or `ANY(` is auto-created as
+    Multi-select. Command `sql_column_values` (optional `search`).
+-   **Column values on large tables (2026-11-17, `pg/values.rs`):** if a
+    valid, non-partial B-tree index leads with the column (same
+    collation, default operator class), values are read with an index
+    skip scan (recursive CTE, one index probe per distinct value), so a
+    low-cardinality column answers in milliseconds on any table size.
+    Otherwise `SELECT DISTINCT`, bounded by the connection's query
+    timeout. Both run READ ONLY and are cancellable. When the list is
+    cut at 1,000, typing in the dropdown's search asks the database
+    (case-insensitive `ILIKE`, `%`/`_` literal, debounced 250 ms), so
+    every value stays reachable; under 1,000 the search is local.
 -   **Variables panel is deliberately minimal (user decision,
     2026-11-13):** each variable shows only **Type**, **Required** (on
     by default) and **Value** below them, plus the choices list for a

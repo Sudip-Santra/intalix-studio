@@ -763,11 +763,15 @@ export interface IntalixClient {
     ): Promise<QueryOutcome>;
     /** Runs an enum variable's lookup query. */
     variableOptions(connectionId: string, sql: string, signal?: AbortSignal): Promise<VariableOptionsOutcome>;
-    /** Distinct values of the column `{{variable}}` is compared with in `sql`. */
+    /**
+     * Distinct values of the column `{{variable}}` is compared with in `sql` (first 1,000).
+     * With `search`, only values containing it, so every value of a large column is reachable.
+     */
     columnValues(
       connectionId: string,
       sql: string,
       variable: string,
+      search?: string,
       signal?: AbortSignal,
     ): Promise<VariableOptionsOutcome>;
   };

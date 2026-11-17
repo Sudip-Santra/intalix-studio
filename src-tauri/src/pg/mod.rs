@@ -8,6 +8,7 @@ pub mod policy;
 pub mod query;
 pub mod ssh;
 pub mod tls;
+pub mod values;
 pub mod variables;
 
 #[cfg(test)]
