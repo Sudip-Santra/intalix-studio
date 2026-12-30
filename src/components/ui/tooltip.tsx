@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
+import { shortcutLabel } from "@/lib/platform";
 
 const TooltipProvider = TooltipPrimitive.Provider;
 
@@ -30,7 +31,7 @@ function Tooltip({ content, shortcut, side = "bottom", delay, children }: Toolti
           )}
         >
           {content}
-          {shortcut && <kbd className="font-mono text-[10.5px] text-subtle-foreground">{shortcut}</kbd>}
+          {shortcut && <kbd className="font-mono text-[10.5px] text-subtle-foreground">{shortcutLabel(shortcut)}</kbd>}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>

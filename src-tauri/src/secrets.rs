@@ -2,7 +2,8 @@
 //! connection that uses an SSH tunnel.
 //!
 //! - "Remember password" → Windows Credential Manager, with Local persistence so the secret
-//!   stays on this machine and does not roam with a domain profile.
+//!   stays on this machine and does not roam with a domain profile. On a Mac: the login
+//!   Keychain.
 //! - Otherwise → kept in memory for this session only, wiped when the app exits.
 //!
 //! Secrets never touch SQLite, logs, error messages or anything sent back to the UI.
@@ -15,6 +16,24 @@ use secrecy::{ExposeSecret, SecretString};
 use crate::error::{AppError, AppResult, ErrorCategory};
 
 const SERVICE: &str = "Intalix Studio";
+
+/// The system's credential store, as named in error messages.
+#[cfg(not(target_os = "macos"))]
+const STORE_NAME: &str = "Windows Credential Manager";
+#[cfg(target_os = "macos")]
+const STORE_NAME: &str = "macOS Keychain";
+
+#[cfg(not(target_os = "macos"))]
+const STORE_HINT: &str = "Check that Credential Manager is available for your Windows account.";
+#[cfg(target_os = "macos")]
+const STORE_HINT: &str =
+    "Check that your login keychain is unlocked, and allow Intalix Studio if macOS asks.";
+
+/// Options for each entry. The Keychain store rejects options it does not know.
+#[cfg(not(target_os = "macos"))]
+const ENTRY_OPTIONS: &[(&str, &str)] = &[("persistence", "Local")];
+#[cfg(target_os = "macos")]
+const ENTRY_OPTIONS: &[(&str, &str)] = &[];
 
 /// Which secret of a connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,12 +60,12 @@ fn credential_error(action: &str, error: impl std::fmt::Display) -> AppError {
     tracing::error!(%action, %error, "credential store failure");
     AppError::new(
         ErrorCategory::CredentialError,
-        format!("Windows Credential Manager could not {action} the password."),
+        format!("{STORE_NAME} could not {action} the password."),
     )
-    .with_hint("Check that Credential Manager is available for your Windows account.")
+    .with_hint(STORE_HINT)
 }
 
-/// Registers the Windows credential store as the default keyring backend.
+/// Registers the system credential store as the default keyring backend.
 pub fn init_credential_store() -> AppResult<()> {
     #[cfg(windows)]
     {
@@ -54,11 +73,17 @@ pub fn init_credential_store() -> AppResult<()> {
             windows_native_keyring_store::Store::new().map_err(|e| credential_error("open", e))?;
         keyring_core::set_default_store(store);
     }
+    #[cfg(target_os = "macos")]
+    {
+        let store = apple_native_keyring_store::keychain::Store::new()
+            .map_err(|e| credential_error("open", e))?;
+        keyring_core::set_default_store(store);
+    }
     Ok(())
 }
 
 fn entry(account: &str) -> AppResult<keyring_core::Entry> {
-    let modifiers = HashMap::from([("persistence", "Local")]);
+    let modifiers = ENTRY_OPTIONS.iter().copied().collect::<HashMap<_, _>>();
     keyring_core::Entry::new_with_modifiers(SERVICE, account, &modifiers)
         .map_err(|e| credential_error("access", e))
 }

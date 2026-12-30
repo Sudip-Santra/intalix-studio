@@ -2,6 +2,7 @@ import * as React from "react";
 import { ContextMenu as MenuPrimitive } from "radix-ui";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { shortcutLabel } from "@/lib/platform";
 
 const ContextMenu = MenuPrimitive.Root;
 const ContextMenuTrigger = MenuPrimitive.Trigger;
@@ -33,7 +34,9 @@ function ContextMenuItem({
   return (
     <MenuPrimitive.Item className={cn(itemClass, className)} {...props}>
       {children}
-      {shortcut && <span className="ml-auto pl-6 font-mono text-[10.5px] text-subtle-foreground">{shortcut}</span>}
+      {shortcut && (
+        <span className="ml-auto pl-6 font-mono text-[10.5px] text-subtle-foreground">{shortcutLabel(shortcut)}</span>
+      )}
     </MenuPrimitive.Item>
   );
 }

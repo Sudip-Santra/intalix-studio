@@ -1,0 +1,165 @@
+# Builds the installers and publishes a GitHub release.
+#
+# Runs only when a version tag is pushed, never on pushes or merges to main:
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# The tag must match the version in package.json, src-tauri/Cargo.toml and
+# src-tauri/tauri.conf.json. Nothing is published unless every build and test passes.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tag matches the app version
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          fail=0
+          check() {
+            if [ "$2" != "$want" ]; then
+              echo "::error file=$1::Version is '$2' but the tag is '$GITHUB_REF_NAME'."
+              fail=1
+            fi
+          }
+          check package.json "$(jq -r .version package.json)"
+          check src-tauri/tauri.conf.json "$(jq -r .version src-tauri/tauri.conf.json)"
+          check src-tauri/Cargo.toml "$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)"
+          exit "$fail"
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      # Tauri's build step needs the frontend folder to exist; tests do not use its contents.
+      - name: Run backend tests
+        shell: bash
+        run: |
+          mkdir -p dist
+          cd src-tauri
+          cargo test --locked
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: windows-arm64
+            os: windows-latest
+            target: aarch64-pc-windows-msvc
+          - name: macos-apple-silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: macos-intel
+            os: macos-latest
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
+      - name: Build installers
+        shell: bash
+        run: pnpm tauri build --target ${{ matrix.target }} -- --locked
+      - name: Collect installers
+        shell: bash
+        run: |
+          mkdir installers
+          cd src-tauri/target/${{ matrix.target }}/release/bundle
+          for file in nsis/*.exe msi/*.msi dmg/*.dmg; do
+            [ -f "$file" ] || continue
+            name="$(basename "$file")"
+            cp "$file" "$GITHUB_WORKSPACE/installers/${name// /-}"
+          done
+          ls -l "$GITHUB_WORKSPACE/installers"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.name }}
+          path: installers/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd installers
+          # Two Windows x64, two Windows ARM64, two Mac.
+          count="$(ls | wc -l)"
+          if [ "$count" -ne 6 ]; then
+            echo "::error::Expected 6 installers, found $count."
+            ls -l
+            exit 1
+          fi
+          sha256sum * > SHA256SUMS.txt
+          cat > ../notes.md <<'NOTES'
+          ### Which file do I need?
+
+          | Computer | File |
+          |---|---|
+          | Windows 10 or 11 (most PCs) | `x64-setup.exe` |
+          | Windows on ARM | `arm64-setup.exe` |
+          | Windows, installed by an IT department | `.msi` (x64 or arm64) |
+          | Mac with Apple silicon (M1 or newer) | `aarch64.dmg` |
+          | Mac with an Intel processor | `x64.dmg` |
+
+          Macs need macOS 13 or newer.
+
+          The installers are not signed yet, so the first start shows a warning:
+
+          - **Windows:** choose **More info**, then **Run anyway**.
+          - **Mac:** open the app once, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" * \
+            --verify-tag \
+            --title "Intalix Studio $GITHUB_REF_NAME" \
+            --notes-file ../notes.md \
+            --generate-notes

@@ -16,6 +16,7 @@ import { ColorThemeButton, SimulatedBadge, ThemeToggle } from "@/app/AppChrome";
 import { ConnectionForm } from "./ConnectionForm";
 import { ENVIRONMENT_META } from "./presentation";
 import { describeTarget } from "./schema";
+import { IS_MAC } from "@/lib/platform";
 
 type ConnectPageProps = {
   /** Opens the workspace for a connection. */
@@ -152,8 +153,8 @@ function Introduction() {
         <Feature icon={ShieldCheck} title="Read-only by design">
           Reports run in read-only transactions with time limits.
         </Feature>
-        <Feature icon={KeyRound} title="Passwords stay in Windows">
-          Kept in Credential Manager, never in files, logs or exports.
+        <Feature icon={KeyRound} title={IS_MAC ? "Passwords stay on your Mac" : "Passwords stay in Windows"}>
+          Kept in {IS_MAC ? "Keychain" : "Credential Manager"}, never in files, logs or exports.
         </Feature>
         <Feature icon={FileOutput} title="One query, three formats">
           PDF, Excel and CSV from the same report definition.

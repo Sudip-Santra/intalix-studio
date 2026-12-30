@@ -1,5 +1,6 @@
 import type { RelationDetail, SchemaSummary } from "@/services/client";
 import { qualified, quoteIdent } from "./workspace-context";
+import { shortcutLabel } from "@/lib/platform";
 
 /** ORDER BY clause on the primary key, or "" when the relation has none. */
 function pkOrder(detail: RelationDetail | null, direction: "ASC" | "DESC"): string {
@@ -46,7 +47,7 @@ export function viewDataSql(
       return lines("SELECT *", from, pkOrder(detail, "ASC"));
     case "filtered":
       return lines(
-        "-- Replace TRUE with your conditions, then press Ctrl+Enter.",
+        shortcutLabel("-- Replace TRUE with your conditions, then press Ctrl+Enter."),
         "SELECT *",
         from,
         "WHERE TRUE",

@@ -44,6 +44,7 @@ import {
 import { ENVIRONMENT_META, SSL_MODE_META } from "./presentation";
 import { ResultPanel, StatusLine, type Phase } from "./ConnectionStatus";
 import { HostKeyDialog } from "./HostKeyDialog";
+import { PASSWORD_STORE } from "@/lib/platform";
 
 type Props = {
   /** Profile being edited, or null for a new connection. */
@@ -491,8 +492,8 @@ export function ConnectionForm({ profile, onSaved }: Props) {
                           <span className="block text-[13px]">Remember password</span>
                           <span className="block text-xs text-subtle-foreground">
                             {sshEnabled
-                              ? "Also remembers the SSH password or passphrase. Stored in Windows Credential Manager, never in Intalix files, logs or exports."
-                              : "Stored in Windows Credential Manager, never in Intalix files, logs or exports."}
+                              ? `Also remembers the SSH password or passphrase. Stored in ${PASSWORD_STORE}, never in Intalix files, logs or exports.`
+                              : `Stored in ${PASSWORD_STORE}, never in Intalix files, logs or exports.`}
                           </span>
                         </span>
                       </label>

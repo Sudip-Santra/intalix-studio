@@ -4,6 +4,7 @@ import { DataGrid } from "@/components/data-grid/DataGrid";
 import { formatCount } from "@/lib/format";
 import { ERROR_TITLES } from "@/lib/error-titles";
 import { ResultFooter } from "./ResultFooter";
+import { shortcutLabel } from "@/lib/platform";
 
 /** The state of one query run, shown by `QueryResults`. */
 export type Run =
@@ -97,7 +98,7 @@ export function QueryResults({ run, now, rowLimit }: { run: Run; now: number; ro
 export function Kbd({ children }: { children: string }) {
   return (
     <kbd className="border border-border bg-surface-2 px-1 py-px font-mono text-[10.5px] text-muted-foreground">
-      {children}
+      {shortcutLabel(children)}
     </kbd>
   );
 }

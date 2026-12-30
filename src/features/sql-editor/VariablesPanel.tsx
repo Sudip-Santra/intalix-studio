@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { TYPE_LABELS, changeType, choicesToText, textToChoices, valueProblem } from "./model";
 import { ValueInput } from "./ValueInput";
 import { useVariableOptions } from "./useVariableOptions";
+import { IS_MAC, shortcutLabel } from "@/lib/platform";
 
 type Props = {
   connectionId: string;
@@ -155,7 +156,7 @@ function Code({ children }: { children: string }) {
 export function Key({ children }: { children: string }) {
   return (
     <kbd className="border border-border bg-surface-2 px-1 py-px font-mono text-[10.5px] text-muted-foreground">
-      {children}
+      {shortcutLabel(children)}
     </kbd>
   );
 }
@@ -217,7 +218,7 @@ function EditorGuide() {
             <Key>Ctrl</Key> + <Key>Enter</Key> runs the query, or just the selected part.
           </li>
           <li>
-            <Key>Ctrl</Key> + <Key>Space</Key> shows suggestions: tables, columns, functions.
+            <Key>{IS_MAC ? "Control" : "Ctrl"}</Key> + <Key>Space</Key> shows suggestions: tables, columns, functions.
           </li>
           <li>
             <Key>Ctrl</Key> + <Key>S</Key> saves the query.

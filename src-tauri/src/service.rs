@@ -354,12 +354,12 @@ impl AppState {
         Ok(())
     }
 
-    /// Lets the user pick a private key file with the Windows file dialog.
+    /// Lets the user pick a private key file with the system file dialog.
     pub async fn pick_key_file(&self, app: &tauri::AppHandle) -> AppResult<Option<String>> {
         use tauri_plugin_dialog::DialogExt;
         let mut dialog = app.dialog().file().set_title("Choose your SSH private key");
-        if let Some(home) = std::env::var_os("USERPROFILE") {
-            let ssh_dir = std::path::Path::new(&home).join(".ssh");
+        if let Some(home) = std::env::home_dir() {
+            let ssh_dir = home.join(".ssh");
             if ssh_dir.is_dir() {
                 dialog = dialog.set_directory(ssh_dir);
             }

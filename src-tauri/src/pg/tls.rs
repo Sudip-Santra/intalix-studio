@@ -9,7 +9,8 @@
 //! | verify-full | yes                | yes            | yes                |
 //!
 //! Trust roots: the CA file when one is configured (like libpq's `sslrootcert`), otherwise
-//! the Windows certificate store, so company CAs deployed by IT are trusted automatically.
+//! the system certificate store (Windows, or Keychain on a Mac), so company CAs deployed by IT
+//! are trusted automatically.
 //! Verification is never silently downgraded: verify-* modes fail closed.
 
 use std::sync::Arc;
@@ -75,7 +76,7 @@ fn trust_roots(ca_cert_path: &str) -> AppResult<RootCertStore> {
     if ca_cert_path.is_empty() {
         let native = rustls_native_certs::load_native_certs();
         for error in &native.errors {
-            tracing::warn!(%error, "skipped a certificate from the Windows store");
+            tracing::warn!(%error, "skipped a certificate from the system store");
         }
         let (added, _ignored) = roots.add_parsable_certificates(native.certs);
         if added == 0 {

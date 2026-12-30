@@ -14,6 +14,7 @@ import { useWorkspace } from "./workspace-context";
 import { SEPARATOR_CLASS } from "./styles";
 import { cn } from "@/lib/utils";
 import { QueryResults, type Run } from "./QueryResults";
+import { shortcutLabel } from "@/lib/platform";
 
 const ROW_LIMITS = [100, 500, 1000, 5000, 10000];
 
@@ -157,7 +158,7 @@ export function QueryTab({ tab, active, onSqlChange }: Props) {
             catalog={catalog}
             language={language}
             autoFocus={active}
-            placeholder="Write a query. Press Ctrl+Enter to run it."
+            placeholder={shortcutLabel("Write a query. Press Ctrl+Enter to run it.")}
             ariaLabel={`SQL editor, ${tab.title}`}
           />
         </Panel>

@@ -25,6 +25,7 @@ import { TemplatesPage } from "@/features/templates/TemplatesPage";
 import { SqlEditorPage, type OpenQueryRequest } from "@/features/sql-editor/SqlEditorPage";
 import { BuilderPage } from "@/features/builder/BuilderPage";
 import { ReportsPage } from "@/features/reports/ReportsPage";
+import { shortcutLabel } from "@/lib/platform";
 
 type Section = "explorer" | "sql" | "builder" | "templates" | "reports";
 
@@ -311,7 +312,7 @@ function NoTabs({ onNewQuery }: { onNewQuery: () => void }) {
       </div>
       <Button variant="primary" onClick={onNewQuery}>
         <Plus /> New query
-        <kbd className="ml-1 font-mono text-[10.5px] opacity-70">Ctrl+T</kbd>
+        <kbd className="ml-1 font-mono text-[10.5px] opacity-70">{shortcutLabel("Ctrl+T")}</kbd>
       </Button>
     </div>
   );

@@ -1,6 +1,6 @@
 [package]
 name = "intalix-studio"
-version = "0.1.0"
+version = "1.0.0"
 description = "Intalix Studio - Database Reporting & Analytics Studio"
 authors = ["Intalix"]
 license = ""
@@ -73,3 +73,6 @@ strip = true
 
 [target."cfg(windows)".dependencies]
 windows-native-keyring-store = "1.1.0"
+
+[target."cfg(target_os = \"macos\")".dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }

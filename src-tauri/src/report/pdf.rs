@@ -36,7 +36,8 @@ const BUNDLED: &[&[u8]] = &[
     include_bytes!("../../fonts/Inter-Bold.ttf"),
 ];
 
-/// Windows fonts used by templates, plus fallbacks for Indian scripts and symbols.
+/// System fonts used by templates, plus fallbacks for Indian scripts and symbols.
+#[cfg(not(target_os = "macos"))]
 const SYSTEM_FONTS: &[&str] = &[
     "segoeui.ttf",
     "segoeuib.ttf",
@@ -53,8 +54,59 @@ const SYSTEM_FONTS: &[&str] = &[
     "seguisym.ttf",
 ];
 
+/// Calibri, Cambria and Segoe UI do not come with macOS; templates using them fall back.
+#[cfg(target_os = "macos")]
+const SYSTEM_FONTS: &[&str] = &[
+    "Arial.ttf",
+    "Arial Bold.ttf",
+    "Georgia.ttf",
+    "Georgia Bold.ttf",
+    "Kohinoor.ttc",
+    "KohinoorBangla.ttc",
+    "KohinoorGujarati.ttc",
+    "KohinoorTelugu.ttc",
+    "Tamil Sangam MN.ttc",
+    "Kannada Sangam MN.ttc",
+    "Malayalam Sangam MN.ttc",
+    "Gurmukhi Sangam MN.ttc",
+    "Oriya Sangam MN.ttc",
+    "Apple Symbols.ttf",
+];
+
 /// Families tried after the template font, for characters it lacks.
+#[cfg(not(target_os = "macos"))]
 const FALLBACKS: &[&str] = &["Segoe UI", "Nirmala UI", "Segoe UI Symbol", "Inter"];
+#[cfg(target_os = "macos")]
+const FALLBACKS: &[&str] = &[
+    "Inter",
+    "Arial",
+    "Kohinoor Devanagari",
+    "Kohinoor Bangla",
+    "Kohinoor Gujarati",
+    "Kohinoor Telugu",
+    "Tamil Sangam MN",
+    "Kannada Sangam MN",
+    "Malayalam Sangam MN",
+    "Gurmukhi Sangam MN",
+    "Oriya Sangam MN",
+    "Apple Symbols",
+];
+
+/// Folders that hold the system fonts.
+#[cfg(not(target_os = "macos"))]
+fn font_dirs() -> Vec<PathBuf> {
+    let windir =
+        std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+    vec![windir.join("Fonts")]
+}
+#[cfg(target_os = "macos")]
+fn font_dirs() -> Vec<PathBuf> {
+    vec![
+        PathBuf::from("/System/Library/Fonts"),
+        PathBuf::from("/System/Library/Fonts/Supplemental"),
+        PathBuf::from("/Library/Fonts"),
+    ]
+}
 
 struct Shared {
     library: LazyHash<Library>,
@@ -75,11 +127,10 @@ fn shared() -> &'static Shared {
             .iter()
             .flat_map(|data| Font::iter(Bytes::new(data.to_vec())))
             .collect();
-        let windir =
-            std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+        let dirs = font_dirs();
         for name in SYSTEM_FONTS {
             // A missing font only means its family falls back to another.
-            if let Ok(data) = std::fs::read(windir.join("Fonts").join(name)) {
+            if let Some(data) = dirs.iter().find_map(|d| std::fs::read(d.join(name)).ok()) {
                 fonts.extend(Font::iter(Bytes::new(data)));
             }
         }

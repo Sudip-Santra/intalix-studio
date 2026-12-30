@@ -52,6 +52,7 @@ import { SEPARATOR_CLASS } from "@/features/workspace/styles";
 import { blankDraft, sameDraft, syncVariables, toDraft, uniqueName, valueProblem, type QueryDraft } from "./model";
 import { ReportDialog } from "./ReportDialog";
 import { VariablesPanel } from "./VariablesPanel";
+import { shortcutLabel } from "@/lib/platform";
 
 const ROW_LIMITS = [100, 500, 1000, 5000, 10000];
 
@@ -530,7 +531,7 @@ export function SqlEditorPage({ profile, active, openRequest = null }: Props) {
                   onViewReady={(v) => (viewRef.current = v)}
                   language={language}
                   autoFocus={active}
-                  placeholder="Write a query. Press Ctrl+Space for suggestions, Ctrl+Enter to run."
+                  placeholder={shortcutLabel("Write a query. Press Ctrl+Space for suggestions, Ctrl+Enter to run.")}
                   ariaLabel={`SQL editor, ${draft.name}`}
                 />
               </Panel>

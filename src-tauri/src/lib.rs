@@ -6,6 +6,8 @@ mod commands;
 mod error;
 mod jobs;
 mod lang;
+#[cfg(target_os = "macos")]
+mod menu;
 mod model;
 mod pg;
 mod report;
@@ -44,6 +46,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             secrets::init_credential_store()?;
+            #[cfg(target_os = "macos")]
+            app.set_menu(menu::build(app.handle())?)?;
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let store = tauri::async_runtime::block_on(Store::open(&data_dir.join("intalix.db")))?;

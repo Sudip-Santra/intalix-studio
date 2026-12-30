@@ -5,7 +5,7 @@
 **Document version:** 1.1\
 **Status:** Engineering specification and implementation contract
 **Product brand:** Intalix Studio\
-**Target platform:** Windows desktop\
+**Target platform:** Windows and macOS desktop\
 **Primary database:** PostgreSQL\
 **Application model:** Local-first, single-user desktop application\
 **Frontend:** React, TypeScript, Vite, ShadCN UI, Tailwind CSS\
@@ -1871,7 +1871,7 @@ src-tauri/src/
 ├── model.rs         DTOs shared with the UI (camelCase, mirrors types.ts)
 ├── error.rs         typed, user-safe errors with stable categories
 ├── jobs.rs          cancellable request registry
-├── secrets.rs       Windows Credential Manager (Local persistence) + session-only secrets
+├── secrets.rs       Windows Credential Manager (Local persistence) or macOS Keychain + session-only secrets
 ├── storage.rs       SQLite with versioned migrations (src-tauri/migrations)
 ├── templates.rs     report template validation
 ├── saved_queries.rs saved SQL Editor queries and their validation
@@ -1897,7 +1897,7 @@ src-tauri/src/
 └── pg/
     ├── connect.rs   driver config, connection test, per-connection bounded pools
     ├── ssh.rs       SSH tunnels: pinned host keys, key/password sign-in, in-memory forwarding
-    ├── tls.rs       libpq-equivalent SSL modes; Windows trust store or CA file
+    ├── tls.rs       libpq-equivalent SSL modes; system trust store or CA file
     ├── policy.rs    lexer-based read-only statement policy
     ├── query.rs     READ ONLY execution, timeouts, batched fetch, row and memory limits
     ├── decode.rs    exact binary decoding of PostgreSQL values
@@ -1912,7 +1912,7 @@ Key properties:
     extended protocol, `READ ONLY` transaction with `statement_timeout`,
     and database role privileges (the primary control).
 -   **Secrets:** passwords live in Windows Credential Manager (Local
-    persistence, no roaming) or in memory for the session; never in
+    persistence, no roaming), the login Keychain on a Mac, or in memory for the session; never in
     SQLite, logs, errors or UI responses.
 -   **SSH tunnels:** optional per connection; host keys pinned after
     the user confirms the fingerprint, no local port, test, pool and
@@ -1938,3 +1938,33 @@ Key properties:
     example `host=localhost port=5432 user=postgres password=... dbname=postgres`.
     They create and drop a schema named `intalix_it` and touch nothing
     else.
+
+### 24.7 Releases (2026-12-31)
+
+`.github/workflows/release.yml` runs only when a version tag is pushed,
+never on pushes or merges to `main`. To release:
+
+1.  Set the new version in `package.json`, `src-tauri/tauri.conf.json`
+    and `src-tauri/Cargo.toml` (run `cargo check` in `src-tauri` so
+    `Cargo.lock` follows), and commit.
+2.  `git tag v1.0.0 && git push origin v1.0.0`
+
+The workflow stops if the tag and the three versions differ. It then runs
+the backend tests on Windows and macOS and builds the installers. The
+GitHub release is published only when all of it passes, with checksums
+in `SHA256SUMS.txt`.
+
+| Platform | Files |
+|---|---|
+| Windows 10/11, x64 and ARM64 | `-setup.exe` (NSIS) and `.msi` each |
+| macOS 13+, Apple silicon and Intel | `.dmg` each |
+
+-   **Not signed yet.** Windows SmartScreen and macOS Gatekeeper warn on
+    first start; the release notes explain how to continue. The Mac app
+    has only an ad-hoc signature, so macOS may ask again for Keychain
+    access after an update. Removing the warnings needs a Windows
+    code-signing certificate and an Apple Developer account.
+-   **macOS differences:** Calibri, Cambria and Segoe UI do not come with
+    macOS, so PDF templates using them fall back to Inter. Shortcuts show
+    ⌘ instead of Ctrl. The menu bar has no Close Window item because ⌘W
+    closes a tab (`menu.rs`).
