@@ -12,7 +12,8 @@
     "format:check": "prettier --check src",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "release:fetch": "node scripts/fetch-release.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

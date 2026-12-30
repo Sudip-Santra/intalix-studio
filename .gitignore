@@ -3,3 +3,5 @@ dist
 *.local
 .vite
 src-tauri/target
+# Installers for the website, downloaded by `pnpm release:fetch`.
+landing/releases/v*/

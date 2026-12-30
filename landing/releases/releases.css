@@ -1,0 +1,233 @@
+/* Releases page. Uses the tokens and shared parts of /styles.css. */
+
+.rel-poster {
+  padding: clamp(28px, 4vw, 48px) 0 clamp(32px, 4vw, 48px);
+  background: var(--signal);
+  color: var(--ink);
+}
+.rel-poster ::selection {
+  background: var(--ink);
+  color: var(--signal);
+}
+.rel-poster__word {
+  margin: clamp(36px, 5vw, 72px) 0 clamp(28px, 4vw, 48px) -0.04em;
+  font-family: var(--display);
+  font-size: clamp(6rem, 27vw, 24rem);
+  font-weight: 800;
+  font-stretch: 62%;
+  line-height: 0.76;
+  letter-spacing: -0.015em;
+}
+/* The shared first cell is a row; here it is a label over a value like the others. */
+.rel-poster .download__meta div:first-child {
+  display: grid;
+  gap: 2px;
+}
+.rel-poster .btn--primary:hover {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+.rel-poster :focus-visible {
+  outline-color: var(--ink);
+}
+.rel-poster .download__note a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rel {
+  padding-block: clamp(40px, 5vw, 72px) clamp(72px, 8vw, 112px);
+  scroll-margin-top: var(--nav-h);
+}
+.rel-group {
+  row-gap: 20px;
+  padding: 20px 0 clamp(48px, 5vw, 72px);
+  border-top: 1px solid var(--ink);
+}
+.rel-group:last-child {
+  padding-bottom: 0;
+}
+.rel-group h2 {
+  grid-column: 1 / span 4;
+  font-family: var(--display);
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 800;
+  font-stretch: 74%;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+}
+.rel-files,
+.rel-help,
+.rel-older {
+  grid-column: 5 / -1;
+}
+
+/* One file per row; the whole row is the link. */
+.rel-files {
+  margin: -20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rel-files li + li {
+  border-top: 1px solid var(--rule);
+}
+.rel-files a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 2px 24px;
+  padding: 18px 12px 18px 0;
+  transition:
+    background 0.18s,
+    padding 0.25s var(--ease);
+}
+.rel-files a:hover,
+.rel-files a:focus-visible {
+  padding-left: 12px;
+  background: var(--paper-2);
+}
+.rel-files__name {
+  font-size: 18px;
+  font-weight: 600;
+}
+.rel-files__note {
+  grid-row: 2;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.rel-files__size {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--ink-2);
+  font-family: var(--label);
+  font-size: 13px;
+}
+.rel-files svg {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+}
+.rel-files a:hover svg {
+  color: var(--signal-text);
+}
+
+.rel-help {
+  display: grid;
+  gap: 20px;
+  max-width: 64ch;
+  color: var(--ink-2);
+}
+.rel-help b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rel-help dl {
+  display: grid;
+  gap: 14px;
+}
+.rel-help dl div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.rel-help dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rel-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-underline-offset: 3px;
+}
+.rel-link:hover {
+  color: var(--signal-text);
+}
+
+.rel-older {
+  margin-top: -20px;
+}
+.rel-older details + details {
+  border-top: 1px solid var(--rule);
+}
+.rel-older summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  cursor: pointer;
+}
+.rel-older summary:hover {
+  color: var(--signal-text);
+}
+.rel-older time,
+.rel-older li span {
+  color: var(--ink-2);
+  font-family: var(--label);
+  font-size: 13px;
+}
+.rel-older ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 22px;
+  list-style: none;
+}
+.rel-older li {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+.rel-older a {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+}
+.rel-older a:hover {
+  text-decoration-color: var(--signal);
+}
+
+@media (max-width: 900px) {
+  .rel-group h2,
+  .rel-files,
+  .rel-help,
+  .rel-older {
+    grid-column: 1 / -1;
+  }
+  .rel-files,
+  .rel-older {
+    margin-top: 0;
+  }
+}
+@media (max-width: 720px) {
+  .rel-poster .download__meta {
+    row-gap: 14px;
+  }
+  .rel-poster .download__meta div {
+    grid-column: span 6;
+  }
+  .rel-poster .btn--xl {
+    padding: 0 16px;
+    font-size: 15px;
+  }
+  .rel-files a {
+    grid-template-columns: minmax(0, 1fr) 18px;
+    padding-right: 4px;
+  }
+  .rel-files__size {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .rel-files svg {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+  }
+  .rel-help dl div {
+    grid-template-columns: 1fr;
+  }
+}

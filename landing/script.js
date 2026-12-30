@@ -1,12 +1,5 @@
 /* Intalix Studio landing page. No dependencies. */
 
-/**
- * Where the Download buttons go. Paste the GitHub Releases address here when it exists, e.g.
- * "https://github.com/<owner>/<repo>/releases/latest". While it is empty, the buttons scroll
- * to the download section and a short note says the download is coming.
- */
-const DOWNLOAD_URL = "";
-
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ==========================================================================================
@@ -678,18 +671,6 @@ if (reducedMotion || !("IntersectionObserver" in window)) {
 /* ==========================================================================================
  * Page
  * ======================================================================================== */
-
-for (const link of document.querySelectorAll("[data-download]")) {
-  if (DOWNLOAD_URL) {
-    link.href = DOWNLOAD_URL;
-    link.rel = "noopener";
-  } else {
-    link.addEventListener("click", () => {
-      const note = document.getElementById("download-note");
-      if (note) note.hidden = false;
-    });
-  }
-}
 
 const nav = document.getElementById("nav");
 const onScroll = () => nav.classList.toggle("is-stuck", window.scrollY > 8);

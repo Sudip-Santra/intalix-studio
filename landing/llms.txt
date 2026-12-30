@@ -2,7 +2,7 @@
 
 > Intalix Studio is a local-first database reporting platform. It turns database queries into ready-to-send PDF and Excel (XLSX) reports, without a cloud account, telemetry, or your data leaving your computer. It currently supports PostgreSQL; support for more databases is planned.
 
-Intalix Studio combines a visual no-code Query Builder (with automatic foreign-key joins), a SQL Editor (with schema-aware autocomplete and `{{filter}}` variables), report templates with a live preview, and export to PDF and Excel, in a fast desktop app built with Rust, Tauri 2 and React. Every query runs inside a read-only transaction, passwords stay in Windows Credential Manager, and data never leaves the local machine.
+Intalix Studio combines a visual no-code Query Builder (with automatic foreign-key joins), a SQL Editor (with schema-aware autocomplete and `{{filter}}` variables), report templates with a live preview, and export to PDF and Excel, in a fast desktop app built with Rust, Tauri 2 and React. Every query runs inside a read-only transaction, passwords stay in Windows Credential Manager or the macOS Keychain, and data never leaves the local machine.
 
 ## Key Capabilities
 
@@ -12,11 +12,11 @@ Intalix Studio combines a visual no-code Query Builder (with automatic foreign-k
 - **Report Templates**: Six built-in templates (Corporate, Modern, Minimal, Executive, Finance Ledger, Print Friendly) with your logo and colours, portrait or landscape, and Indian or international number formats.
 - **Export**: PDF reports of up to 25,000 rows and Excel workbooks of up to 1,000,000 rows, generated on your machine. Every report is kept in history with its query and filters.
 - **Read-Only Safety**: Only single read statements are accepted, and every query runs in a read-only transaction, so nothing can be inserted, updated or deleted.
-- **Local-First Privacy**: A desktop app with no account and no telemetry. Passwords are stored in Windows Credential Manager.
+- **Local-First Privacy**: A desktop app with no account and no telemetry. Passwords are stored in Windows Credential Manager or the macOS Keychain.
 
 ## Technical Specifications
 
-- **Availability**: Desktop app, currently available for Windows 10 and 11 (64-bit).
+- **Availability**: Desktop app for Windows 10 and 11 (64-bit and ARM), and macOS 13 or later (Apple silicon and Intel).
 - **Supported databases**: PostgreSQL (self-hosted or managed services that speak the PostgreSQL protocol). More databases are planned.
 - **Connection security**: Direct connection from your computer; SSL modes disable, prefer, require, verify-ca and verify-full.
 - **Output formats**: PDF and Excel (XLSX).
@@ -27,9 +27,10 @@ Intalix Studio combines a visual no-code Query Builder (with automatic foreign-k
 - [Intalix Studio Website](https://studio.intalix.in/): Product overview and interactive demos.
 - [Full LLM Context](https://studio.intalix.in/llms-full.txt): Complete reference for AI models, agents and answer engines.
 - [Query Builder](https://studio.intalix.in/#builder): Visual canvas, automatic joins, totals and filters.
+- [Releases](https://studio.intalix.in/releases/): Installers for Windows and Mac.
 - [SQL Editor](https://studio.intalix.in/#sql): `{{variables}}`, autocomplete and query checks.
 - [Reports](https://studio.intalix.in/#reports): Templates, orientation, limits and history.
-- [Security](https://studio.intalix.in/#security): Read-only queries and Windows Credential Manager.
+- [Security](https://studio.intalix.in/#security): Read-only queries and Windows Credential Manager or the macOS Keychain.
 - [FAQ](https://studio.intalix.in/#faq): Common questions.
 - [Privacy Policy](https://studio.intalix.in/privacy/)
 - [Terms and Conditions](https://studio.intalix.in/terms/)

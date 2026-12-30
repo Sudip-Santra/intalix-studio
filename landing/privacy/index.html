@@ -13,7 +13,7 @@
     </script>
     <meta
       name="description"
-      content="How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager, and the website uses Google Analytics for visitor counts."
+      content="How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager or the macOS Keychain, and the website uses Google Analytics for visitor counts."
     />
     <meta name="theme-color" content="#f4f3ef" />
     <meta name="color-scheme" content="light" />
@@ -25,7 +25,7 @@
     <meta property="og:title" content="Privacy Policy - Intalix Studio" />
     <meta
       property="og:description"
-      content="How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager, and the website uses Google Analytics for visitor counts."
+      content="How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager or the macOS Keychain, and the website uses Google Analytics for visitor counts."
     />
 
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -58,8 +58,8 @@
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": "Privacy Policy",
-        "description": "How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager, and the website uses Google Analytics for visitor counts.",
-        "dateModified": "2026-11-15",
+        "description": "How Intalix Studio and this website handle information: your database data stays on your computer, passwords stay in Windows Credential Manager or the macOS Keychain, and the website uses Google Analytics for visitor counts.",
+        "dateModified": "2026-12-31",
         "isPartOf": { "@type": "WebSite", "name": "Intalix Studio" }
       }
     </script>
@@ -113,7 +113,7 @@
         </nav>
         <div class="nav__scrim" data-menu-close aria-hidden="true"></div>
         <div class="nav__actions">
-          <a class="btn btn--primary btn--sm" href="/#download" data-download>
+          <a class="btn btn--primary btn--sm" href="/releases/">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
             Download
           </a>
@@ -135,7 +135,7 @@
           <p class="lead reveal">
             How Intalix Studio and this website handle information. The short version: your data stays on your computer.
           </p>
-          <p class="legal-hero__date reveal">Last updated: <time datetime="2026-11-15">15 November 2026</time></p>
+          <p class="legal-hero__date reveal">Last updated: <time datetime="2026-12-31">31 December 2026</time></p>
         </div>
       </section>
 
@@ -173,7 +173,7 @@
               <li>The App does not send your database data, queries or reports to us.</li>
               <li>
                 Connection details, queries and report history are stored only on your computer; saved passwords stay in
-                Windows Credential Manager.
+                Windows Credential Manager or the macOS Keychain.
               </li>
               <li>
                 There is no account and no telemetry in the App. The website uses Google Analytics to understand aggregate visitor traffic.
@@ -202,8 +202,8 @@
                 data folder;
               </li>
               <li>
-                <strong>Passwords</strong>, only if you choose to save them, in Windows Credential Manager, the secure
-                store built into Windows. They are never written to a settings file;
+                <strong>Passwords</strong>, only if you choose to save them, in Windows Credential Manager (on Windows)
+                or Keychain (on a Mac), the secure stores built into the system. They are never written to a settings file;
               </li>
               <li>
                 <strong>Saved queries, Query Builder designs, report templates and report history</strong>, in the App’s
@@ -215,7 +215,7 @@
             <p>
               The App does not create an account, does not collect usage statistics, and does not include analytics or
               advertising. You can remove the App’s local data by uninstalling it and deleting its data folder, and
-              remove saved passwords from Windows Credential Manager.
+              remove saved passwords from Windows Credential Manager or the macOS Keychain.
             </p>
           </section>
 
@@ -273,7 +273,7 @@
           <section id="security">
             <h2>Security</h2>
             <p>
-              The App runs every query in a read-only transaction, keeps saved passwords in Windows Credential Manager,
+              The App runs every query in a read-only transaction, keeps saved passwords in Windows Credential Manager or the macOS Keychain,
               and sends filter values to PostgreSQL separately from the query. Keeping your computer and database
               accounts secure remains important; we recommend using a database user with read-only permissions.
             </p>

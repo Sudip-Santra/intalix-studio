@@ -78,7 +78,7 @@
         "name": "Intalix Studio",
         "applicationCategory": "BusinessApplication",
         "applicationSubCategory": "Database Reporting & Analytics",
-        "operatingSystem": "Windows 10 (64-bit), Windows 11 (64-bit)",
+        "operatingSystem": "Windows 10, Windows 11, macOS 13 or later",
         "description": "A database reporting platform that turns queries into ready-to-send PDF and Excel reports, with a no-code query builder, a SQL editor with filters, and report templates. It currently supports PostgreSQL; support for more databases is planned.",
         "offers": {
           "@type": "Offer",
@@ -86,7 +86,7 @@
           "priceCurrency": "USD"
         },
         "url": "https://studio.intalix.in/",
-        "downloadUrl": "https://studio.intalix.in/#download",
+        "downloadUrl": "https://studio.intalix.in/releases/",
         "softwareVersion": "0.1.0",
         "author": {
           "@type": "Organization",
@@ -101,7 +101,7 @@
           "PDF and Excel export",
           "Report history",
           "Read-only database access",
-          "Windows Credential Manager encryption"
+          "Passwords kept in Windows Credential Manager or the macOS Keychain"
         ]
       }
     </script>
@@ -177,7 +177,7 @@
             "name": "Where is my database password stored?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "In Windows Credential Manager, the secure store built into Windows. It is never written to a settings file."
+              "text": "In Windows Credential Manager (on Windows) or Keychain (on a Mac), the secure stores built into the system. It is never written to a settings file."
             }
           },
           {
@@ -241,7 +241,7 @@
         </nav>
         <div class="nav__scrim" data-menu-close aria-hidden="true"></div>
         <div class="nav__actions">
-          <a class="btn btn--primary btn--sm" href="#download" data-download>
+          <a class="btn btn--primary btn--sm" href="/releases/">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
             Download
           </a>
@@ -260,8 +260,8 @@
           <dl class="meta grid">
             <div><dt class="label">Product</dt><dd>Intalix Studio</dd></div>
             <div><dt class="label">Database</dt><dd>PostgreSQL</dd></div>
-            <div><dt class="label">Runs on</dt><dd>Windows 10 and 11</dd></div>
-            <div><dt class="label">Release</dt><dd>0.1.0</dd></div>
+            <div><dt class="label">Runs on</dt><dd>Windows and macOS</dd></div>
+            <div><dt class="label">Release</dt><dd data-version>0.1.0</dd></div>
           </dl>
 
           <h1 class="hero__title reveal">Ready-to-send reports<span>from your data.</span></h1>
@@ -273,9 +273,9 @@
               only ever reads your data.
             </p>
             <div class="hero__cta reveal">
-              <a class="btn btn--primary" href="#download" data-download>
+              <a class="btn btn--primary" href="/releases/">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
-                Download for Windows
+                Download
               </a>
               <a class="btn btn--ghost" href="#builder">See it work</a>
               <p class="hero__note label">64-bit · Read-only by design</p>
@@ -540,8 +540,8 @@
               </div>
               <div>
                 <dt class="label">Passwords</dt>
-                <dd>Windows Credential Manager</dd>
-                <dd>The secure store built into Windows. Never written to a settings file.</dd>
+                <dd>Credential Manager or Keychain</dd>
+                <dd>The secure store built into Windows or macOS. Never written to a settings file.</dd>
               </div>
               <div>
                 <dt class="label">Your data</dt>
@@ -594,8 +594,8 @@
               <details>
                 <summary>Where is my database password stored?</summary>
                 <p>
-                  In Windows Credential Manager, the secure store built into Windows. It is never written to a settings
-                  file.
+                  In Windows Credential Manager (on Windows) or Keychain (on a Mac), the secure stores built into the system.
+                  It is never written to a settings file.
                 </p>
               </details>
               <details>
@@ -615,12 +615,12 @@
         <div class="container">
           <dl class="download__meta grid">
             <div><dt class="label"><b>06</b></dt><dd class="label">Download</dd></div>
-            <div><dt class="label">System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
-            <div><dt class="label">Version</dt><dd>0.1.0</dd></div>
+            <div><dt class="label">System</dt><dd>Windows 10+ or macOS 13+</dd></div>
+            <div><dt class="label">Version</dt><dd data-version>0.1.0</dd></div>
             <div><dt class="label">Access</dt><dd>Read-only</dd></div>
           </dl>
 
-          <a class="download__word reveal" href="#download" data-download aria-label="Download Intalix Studio for Windows">
+          <a class="download__word reveal" href="/releases/" aria-label="Download Intalix Studio">
             <span>Download</span>
             <svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2v36" /><path d="M4 24l16 16 16-16" /></svg>
           </a>
@@ -630,11 +630,10 @@
               Install it, connect to PostgreSQL, and export your first PDF or Excel report today.
             </p>
             <div class="download__act">
-              <a class="btn btn--primary btn--xl" href="#download" data-download>
+              <a class="btn btn--primary btn--xl" href="/releases/">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" /></svg>
-                Download for Windows
+                Download
               </a>
-              <p class="download__note" id="download-note" hidden>The download will be available here soon.</p>
             </div>
           </div>
         </div>

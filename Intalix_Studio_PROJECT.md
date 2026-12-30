@@ -1968,3 +1968,13 @@ in `SHA256SUMS.txt`.
     macOS, so PDF templates using them fall back to Inter. Shortcuts show
     ⌘ instead of Ctrl. The menu bar has no Close Window item because ⌘W
     closes a tab (`menu.rs`).
+
+**Putting a release on the website.** Downloads come from
+`studio.intalix.in/releases/`, not from GitHub. When the GitHub release is
+published, run `pnpm release:fetch` (or `pnpm release:fetch v1.0.0`) and
+upload the contents of `landing/` to Hostinger. The script
+(`scripts/fetch-release.mjs`) downloads all installers to
+`landing/releases/v<version>/` (ignored by git), checks them against
+`SHA256SUMS.txt`, and writes the releases page and the version on the home
+page. Every version whose folder is present is listed; delete a folder and
+run the script again to take that version off the page.

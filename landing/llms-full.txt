@@ -9,7 +9,7 @@
 - **Product name:** Intalix Studio
 - **Tagline:** Ready-to-send reports from your data
 - **Category:** Database reporting platform (desktop software)
-- **Availability:** Currently available for Windows 10 and 11 (64-bit)
+- **Availability:** Windows 10 and 11 (64-bit and ARM), and macOS 13 or later (Apple silicon and Intel)
 - **Supported databases:** PostgreSQL today. Support for more databases is planned.
 - **Application model:** Local-first, single-user desktop application
 - **Technology:** Rust + Tauri 2 backend, React + TypeScript frontend
@@ -54,14 +54,14 @@ Intalix Studio is a reporting platform for databases. Unlike database administra
 1. **Read-only by design:** Only a single read statement is accepted per query, and every query runs inside a read-only transaction. Nothing can be inserted, updated or deleted.
 2. **Values are parameters:** Filter values are sent separately from the SQL, so a value can never change the query.
 3. **Local-first:** The app connects directly from your computer to your database. Query results and reports stay on your computer; reports are files saved where you choose.
-4. **Passwords:** Stored in Windows Credential Manager, never in a settings file.
+4. **Passwords:** Stored in Windows Credential Manager or the macOS Keychain, never in a settings file.
 5. **No account, no telemetry:** The desktop app does not collect usage data, queries or results.
 
 ---
 
 ## 4. Compatibility
 
-- **Operating system:** Currently Windows 10 and 11 (64-bit).
+- **Operating system:** Windows 10 and 11 (64-bit and ARM), and macOS 13 or later (Apple silicon and Intel).
 - **Databases today:** PostgreSQL, self-hosted or managed services that speak the PostgreSQL protocol.
 - **Planned:** Support for additional database engines.
 - **Connection security:** SSL modes disable, prefer, require, verify-ca and verify-full.
@@ -86,7 +86,7 @@ No. Every query runs in a read-only transaction and only single read statements 
 No. The app connects straight from your computer to your database, and reports are files saved where you choose.
 
 ### Where are database passwords stored?
-In Windows Credential Manager, the secure store built into Windows.
+In Windows Credential Manager (on Windows) or Keychain (on a Mac), the secure stores built into the system.
 
 ### Which report formats can I export?
 PDF (up to 25,000 rows) and Excel (up to 1,000,000 rows), one or both at once.
